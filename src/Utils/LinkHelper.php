@@ -19,17 +19,19 @@ class LinkHelper {
         $res = '';
         while ($num > 0) {
             $res = self::$chars[$num % 62] . $res;
-            $num = (int)($num / 62);
+            $num = intdiv($num, 62);
         }
         return $res ?: '0';
     }
 
-    // 62 进制转回数字
+    // 62 进制转回非负整数；非法字符或超出 PHP 整数范围时返回 -1。
     public static function decode62(string $str): int {
         $res = 0;
         $len = strlen($str);
         for ($i = 0; $i < $len; $i++) {
-            $res = $res * 62 + strpos(self::$chars, $str[$i]);
+            $digit = strpos(self::$chars, $str[$i]);
+            if ($digit === false || $res > intdiv(PHP_INT_MAX - $digit, 62)) return -1;
+            $res = $res * 62 + $digit;
         }
         return $res;
     }
@@ -48,11 +50,13 @@ class LinkHelper {
      * @return array [id, created_at] 验证失败返回空数组
      */
     public static function parseSlug(string $slug, string $salt): array {
+        // 只校验调用方交入的签名定位，不参与 XML/TXT 等 SEO 文件的路由判断。
+        if (preg_match('/\A[0-9A-Za-z]{1,11}-[0-9A-Za-z]{1,11}-[0-9a-f]{6}\z/', $slug) !== 1) return [];
         $parts = explode('-', $slug);
-        if (count($parts) !== 3) return [];
 
         $id = self::decode62($parts[0]);
         $ts = self::decode62($parts[1]);
+        if ($id < 0 || $ts < 0) return [];
         $sign = $parts[2];
 
         // 重新计算签名验证

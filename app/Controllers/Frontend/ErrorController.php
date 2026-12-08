@@ -20,7 +20,7 @@ class ErrorController extends \App\Controllers\Base\BaseController
     {
         $data = $this->messageDataFarmat('error', "We can't find that page.", 404, '/', 0);
         $routeMeta = $request->getAttributes()['_route_meta'] ?? ['layout' => '404'];
-        return $this->render($routeMeta['layout'], $data);
+        return $this->render($routeMeta['layout'], $data)->withStatus(404);
     }
 
     public function error500(\Framework\Http\Interfaces\ServerRequestInterface $request): \Framework\Http\Interfaces\ResponseInterface

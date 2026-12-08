@@ -251,8 +251,20 @@ class TaskExecutor
                     $this->queue->requeue($task);
                 } else {
                     $task->status = \Framework\Scheduler\Task::STATUS_FAILED;
-                    $this->log("Task {$task->id} has reached the maximum number of retries and is moved to the failed queue.", 'WARNING');
                     $this->queue->moveToFailedQueue($task);
+                    $this->log("Task {$task->id} has reached the maximum number of retries and is moved to the failed queue.", 'WARNING');
+                }
+            }
+
+            // 上传保护：只补排 classmap 系统监控；其他任务的重试、回调与持久化合同保持不变。
+            // 失败状态先落定，再用原 dedupeKey 续链，避免新任务替换尚待重试的旧任务。
+            if ($task->status === Task::STATUS_FAILED
+                && $task->className === Jobs\GenerateClassmapJob::class && $task->methodName === 'handle') {
+                $dispatch = $this->container->get(Jobs\GenerateClassmapJob::class)->scheduleNext();
+                if (!TaskDispatchResult::isAccepted($dispatch)) {
+                    $this->log('Classmap monitor dispatch failed after task ' . $task->id
+                        . ': outcome=' . TaskDispatchResult::outcome($dispatch)
+                        . ' code=' . (TaskDispatchResult::code($dispatch) ?? 'TASK_DISPATCH_UNKNOWN'), 'ERROR');
                 }
             }
 

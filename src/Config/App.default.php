@@ -5,7 +5,7 @@
 return [
     // 应用标识与版本
     'name' => 'WellCMS',
-    'version' => '3.0.01',
+    'version' => '3.0.1',
     'static_version' => '?3.0.01',
     'logo_mobile_url' => 'img/logo.png', // 手机 LOGO URL
     'logo_pc_url' => 'img/logo.png', // PC  LOGO URL

@@ -62,7 +62,8 @@ class ErrorResponseBuilder
                 $controller = $this->container->get(\App\Controllers\Frontend\ErrorController::class);
 
                 if ($e instanceof \Framework\Exception\Http\NotFoundException) {
-                    return $controller->error404($request);
+                    // 复用主程序 404 页面，不能继承原业务路由的帖子/文章模板。
+                    return $controller->error404($request->withAttribute('_route_meta', ['layout' => '404']));
                 }
 
                 if ($e instanceof \Framework\Exception\Http\ForbiddenException) {

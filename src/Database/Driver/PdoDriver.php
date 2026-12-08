@@ -744,8 +744,8 @@ class PdoDriver implements \Framework\Database\Interfaces\DatabaseInterface, \Fr
     }
 
     /** 清空表（增强安全）
- * @param array $tables
- */
+     * @param array $tables
+     */
     public function truncate($tables): int
     {
         $allowedTablesByShard = [];

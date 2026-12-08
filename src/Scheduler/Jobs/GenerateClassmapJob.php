@@ -71,16 +71,7 @@ class GenerateClassmapJob implements \Framework\Scheduler\Interfaces\JobInterfac
             $result = $this->generate($basePath, $targetFile);
         }
 
-        // 2. [自循环] 1 小时后再次检查 (保证目录被清空后能快速发现)
-        // 使用 dedupeKey 确保队列中永远只有一个监控任务
-        $dispatch = $this->taskManage->createTask([
-            'className'  => self::class,
-            'methodName' => 'handle',
-            'args'       => [],
-            'priority'   => 9,
-            'scheduledAt' => time() + 3600, // 1 小时后
-            'dedupeKey'  => 'system:classmap_monitor'
-        ]);
+        $dispatch = $this->scheduleNext();
 
         if (!\Framework\Scheduler\TaskDispatchResult::isAccepted($dispatch)) {
             return [
@@ -95,6 +86,22 @@ class GenerateClassmapJob implements \Framework\Scheduler\Interfaces\JobInterfac
         }
 
         return $result;
+    }
+
+    /**
+     * 成功执行或执行器确认本轮最终失败后，登记下一小时的监控。
+     * 不能在每次失败的 finally 中登记：同 dedupeKey 的新任务会承接旧任务身份并阻断其重试。
+     */
+    public function scheduleNext(): array
+    {
+        return $this->taskManage->createTask([
+            'className'  => self::class,
+            'methodName' => 'handle',
+            'args'       => [],
+            'priority'   => 9,
+            'scheduledAt' => time() + 3600,
+            'dedupeKey'  => 'system:classmap_monitor'
+        ]);
     }
 
     /**

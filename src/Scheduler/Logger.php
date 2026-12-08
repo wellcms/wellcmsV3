@@ -34,8 +34,12 @@ class Logger
     /** @var int */
     private $flushInterval = 5; // 5秒强制刷新
 
+    /** @var int 当前缓冲所属进程；fork 后子进程不能刷新父进程继承的日志。 */
+    private $processId;
+
     public function __construct(?string $basePath = null)
     {
+        $this->processId = getmypid();
         // __DIR__ 在 Compile 缓存后指向 storage/tmp/classes/src/Scheduler/，
         // ../../ 的跳跃路径偏移一层导致路径错误。APP_PATH 是入口定义的安全锚点。
         $root = defined('APP_PATH') ? APP_PATH : dirname(__DIR__, 2) . DIRECTORY_SEPARATOR;
@@ -57,6 +61,7 @@ class Logger
             return true;
         }
 
+        $this->resetInheritedBuffer();
         $line = '[' . date('Y-m-d H:i:s') . "] [{$level}] {$message}\n";
 
         $this->buffer[] = $line;
@@ -74,6 +79,7 @@ class Logger
 
     public function flush(): bool
     {
+        $this->resetInheritedBuffer();
         if (empty($this->buffer)) {
             $this->lastFlush = time();
             return true;
@@ -91,5 +97,14 @@ class Logger
 
         $this->lastFlush = time();
         return $result !== false;
+    }
+
+    private function resetInheritedBuffer(): void
+    {
+        $processId = getmypid();
+        if ($this->processId === $processId) return;
+        $this->processId = $processId;
+        $this->buffer = [];
+        $this->lastFlush = 0;
     }
 }
