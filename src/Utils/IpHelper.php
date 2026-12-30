@@ -260,19 +260,16 @@ final class IpHelper
     /**
      * 规范化 IP 地址 - 同时返回字符串格式和二进制格式
      * @param string $ip IP 地址（支持字符串或二进制格式）
-     * @return array ['ip' => string, 'ip_bin' => string]
+     * @param bool $packed 已知为原始字节时指定。默认优先文本，避免把 1::2 等短 IPv6 当成 IPv4。
+     * @return array [文本 IP, 原始字节]
      */
-    public static function normalizeIp(string $ip): array
+    public static function normalizeIp(string $ip, bool $packed = false): array
     {
-        $result = self::detect($ip);
-        if (!in_array($result, ['IPV4_BINARY', 'IPV6_BINARY'])) {
-            $ip2bin = self::ip2bin($ip);
-        } else {
-            $ip2bin = $ip;
-            $ip = self::bin2ip($ip2bin);
+        if ($packed || in_array(self::detect($ip), ['IPV4_BINARY', 'IPV6_BINARY'], true)) {
+            $text = inet_ntop($ip);
+            return $text === false ? ['', ''] : [$text, $ip];
         }
-
-        return [$ip, $ip2bin];
+        return [$ip, self::ip2bin($ip)];
     }
 
 
@@ -299,7 +296,7 @@ final class IpHelper
     /**
      * 还原原始二进制字节流为 IP (解耦原有位字符串命名逻辑)
      */
-    public static function bin2ip($bin): string
+    public static function bin2ip($bin, bool $packed = false): string
     {
         if (empty($bin)) return '';
 
@@ -308,6 +305,11 @@ final class IpHelper
         }
 
         if (!is_string($bin)) return '0.0.0.0';
+
+        // 上传保护：数据库原始字节可能恰好也是合法 IP 文本或十六进制串。
+        if ($packed && (strlen($bin) === 4 || strlen($bin) === 16)) {
+            return self::normalizeIp($bin, true)[0];
+        }
 
         // If it's already a valid IP string, return it directly to ensure idempotency
         if (filter_var($bin, FILTER_VALIDATE_IP)) {

@@ -18,7 +18,7 @@
 	<div class="flex flex-col sm:flex-row items-center gap-3 w-full lg:w-auto">
 		<div class="flex items-center space-x-2 w-full sm:w-auto">
 			<select name="searchType" id="searchType"
-				class="border border-gray-200 dark:border-gray-700 rounded-xl bg-white/50 dark:bg-slate-800/50 text-sm py-2.5 px-3 outline-none focus:ring-2 focus:ring-blue-500 transition-all">
+				class="border border-gray-200 dark:border-gray-700 rounded-xl bg-white/50 dark:bg-slate-800/50 text-sm py-2.5 px-3 outline-hidden focus:ring-2 focus:ring-blue-500 transition-all">
 				<?php if ($searchTypes = $view->get('search_types')) { foreach($searchTypes as $item) { ?>
 				<option value="<?php echo $item['field']; ?>"
 					<?php echo $item['field'] == $view->get('search.searchType') ? 'selected' : ''; ?>>
@@ -27,7 +27,7 @@
 			</select>
 			<div class="relative flex-1 sm:w-64">
 				<input type="text" name="search" id="searchInput"
-					class="w-full pl-10 pr-4 py-2.5 rounded-xl border border-gray-200 dark:border-gray-700 bg-white/50 dark:bg-slate-800/50 focus:outline-none focus:ring-2 focus:ring-blue-500 text-sm transition-all"
+					class="w-full pl-10 pr-4 py-2.5 rounded-xl border border-gray-200 dark:border-gray-700 bg-white/50 dark:bg-slate-800/50 focus:outline-hidden focus:ring-2 focus:ring-blue-500 text-sm transition-all"
 					placeholder="<?php echo $view->get('language.enter_keywords'); ?>"
 					value="<?php echo $view->e('search.keywords'); ?>">
 				<svg class="w-5 h-5 text-gray-400 absolute left-3 top-2.5" fill="none" stroke="currentColor"
@@ -52,11 +52,11 @@
 		class="glass-panel rounded-2xl overflow-hidden flex flex-col group transition-all hover:shadow-2xl hover:shadow-blue-500/10 hover:-translate-y-1">
 		<!-- Header -->
 		<div class="p-5 flex items-start gap-4">
-			<div class="relative flex-shrink-0">
+			<div class="relative shrink-0">
 				<a href="<?php echo $item['operation_links']['detail']['url'];?>">
 					<img src="<?php echo empty($item['icon_url']) ? '' : $item['icon_url'];?>"
 						alt="<?php echo $item['name'];?>"
-						class="w-16 h-16 object-cover rounded-2xl shadow-sm border border-gray-100 dark:border-gray-700 bg-white dark:bg-slate-900">
+						class="w-16 h-16 object-cover rounded-2xl shadow-xs border border-gray-100 dark:border-gray-700 bg-white dark:bg-slate-900">
 				</a>
 
 				<?php if (!empty($item['has_upgrade'])) { ?>
@@ -195,13 +195,13 @@
 <div class="flex items-center justify-center space-x-2">
 	<?php if ($view->get('pagination.previous_link')) { ?>
 	<a href="<?php echo $view->get('pagination.previous_link'); ?>"
-		class="px-5 py-2.5 text-sm font-bold rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-slate-800 text-gray-600 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-white/5 transition-all shadow-sm">
+		class="px-5 py-2.5 text-sm font-bold rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-slate-800 text-gray-600 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-white/5 transition-all shadow-xs">
 		<?php echo $view->get('language.previous'); ?>
 	</a>
 	<?php } ?>
 	<?php if ($view->get('pagination.next_link')) { ?>
 	<a href="<?php echo $view->get('pagination.next_link'); ?>"
-		class="px-5 py-2.5 text-sm font-bold rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-slate-800 text-gray-600 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-white/5 transition-all shadow-sm">
+		class="px-5 py-2.5 text-sm font-bold rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-slate-800 text-gray-600 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-white/5 transition-all shadow-xs">
 		<?php echo $view->get('language.next'); ?>
 	</a>
 	<?php } ?>

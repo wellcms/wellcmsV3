@@ -89,7 +89,7 @@ class SessionManager
             $data = [];
         } else {
             $raw = $this->handler->read($sessionId);
-            $data = $this->unserialize($raw);
+            $data = self::unserialize($raw);
         }
 
         // FPM 环境下手动执行 GC（后台调度模式下由 Job 负责清理，此处跳过）
@@ -103,7 +103,7 @@ class SessionManager
             }
         }
 
-        return new \Framework\Session\Session($sessionId, $data);
+        return new \Framework\Session\Session($sessionId, $data, true);
     }
 
     /**
@@ -118,7 +118,10 @@ class SessionManager
         }
 
         // 1. 持久化数据到 Handler
-        $this->handler->write($session->getId(), $this->serialize($session->all()));
+        if (!$this->handler->write($session->getId(), self::serialize($session->all()))) {
+            throw new \Framework\Exception\Infra\DatabaseException('Session write rejected');
+        }
+        if ($session instanceof \Framework\Session\Session) $session->finishSave();
 
         // 2. 下发 Cookie (使用已锁定的全量名称)
         if (!headers_sent()) {
@@ -130,12 +133,12 @@ class SessionManager
         }
     }
 
-    public function serialize(array $data): string
+    public static function serialize(array $data): string
     {
         return json_encode($data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
     }
 
-    public function unserialize(string $data): array
+    public static function unserialize(string $data): array
     {
         if (empty($data)) return [];
 

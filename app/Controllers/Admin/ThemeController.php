@@ -91,8 +91,7 @@ class ThemeController extends BaseController
         $themeList = $this->extensionManager->formatList($themeList);
 
         $kv = $this->container->get(KeyValueService::class);
-        $settingConfig = $kv->settingGet('config');
-        $currentThemeDir = $settingConfig['theme'] ?? '';
+        $currentThemeDir = \App\Services\Extension\ThemeHierarchy::active($kv->settings());
 
         // 将当前主题置顶
         if ($currentThemeDir && isset($themeList[$currentThemeDir])) {

@@ -188,6 +188,17 @@ class XssFilterMiddleware implements \Framework\Http\Interfaces\MiddlewareInterf
                 // 针对特定属性执行深度脱敏
                 $val = $this->sanitizeAttributeValue($tagName, $name, $val);
                 if ($val !== null) {
+                    // 上传链路保护：仅还原已校验链接（含附件）查询串中的一层 &amp;，再统一转义完整属性。
+                    if ($tagName === 'a' && $name === 'href' && strpos($val, '&amp;') !== false) {
+                        $query = strpos($val, '?');
+                        $end = strpos($val, '#');
+                        if ($query !== false && ($end === false || $query < $end)) {
+                            $start = $query + 1;
+                            $length = ($end === false ? strlen($val) : $end) - $start;
+                            $params = str_replace('&amp;', '&', substr($val, $start, $length));
+                            $val = substr_replace($val, $params, $start, $length);
+                        }
+                    }
                     $cleanAttrs[] = sprintf('%s="%s"', $name, htmlspecialchars((string)$val, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'));
                 }
             }

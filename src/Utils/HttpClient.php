@@ -49,18 +49,22 @@ class HttpClient
     ];
 
     /**
+     * connectIp 可选，仅接受调用方已按业务规则批准的单个 IPv4/IPv6 文本地址。
+     * 固定连接不代替域名、地址许可或 TLS 校验。签名请求须传完整 URL，禁止代理及自动跳转。
      * @param array<string,mixed> $opt
      * @return ResponseInterface|string
      * @throws HttpClientException
      */
     public function request(array $opt)
     {
+        $pinned = array_key_exists('connectIp', $opt);
+        if ($pinned) $opt += ['followRedirects' => false];
         $opt = $this->mergeOptions($opt);
         $this->validateOptions($opt);
 
         if (empty($opt['url'])) throw new \InvalidArgumentException('URL is required');
 
-        $url  = $this->sanitizeUrl($opt['url']);
+        $url = $pinned ? $this->validatePinnedTarget($opt) : $this->sanitizeUrl($opt['url']);
         if ((array_key_exists('minTlsVersion', $opt) || array_key_exists('crlFile', $opt)) && strtolower((string)parse_url($url, PHP_URL_SCHEME)) !== 'https') throw new \InvalidArgumentException('Explicit TLS requires HTTPS');
         $resp = $this->hasCurl() ? $this->executeCurlRequest($url, $opt) : $this->executeStreamRequest($url, $opt);
 
@@ -81,6 +85,7 @@ class HttpClient
      */
     public function multiGet(array $urls, array $options = []): array
     {
+        if (array_key_exists('connectIp', $options)) throw new \InvalidArgumentException('connectIp requires request()');
         if (array_intersect(['maxResponseBytes', 'maxHeaderBytes', 'minTlsVersion', 'crlFile'], array_keys($options))) {
             throw new \InvalidArgumentException('Explicit bounded/TLS requests require request()');
         }
@@ -233,6 +238,41 @@ class HttpClient
         }
     }
 
+    /** 固定目标时不补协议、不重写签名 URL，也不回退到无法指定连接地址的 stream。 */
+    private function validatePinnedTarget(array $opt): string
+    {
+        if (!is_string($opt['connectIp']) || !IpHelper::validIp($opt['connectIp'])) {
+            throw new \InvalidArgumentException('connectIp requires one IP address');
+        }
+        if ($opt['followRedirects'] || !empty($opt['proxy'])) {
+            throw new \InvalidArgumentException('connectIp requires a direct request without redirects');
+        }
+        $url = $opt['url'];
+        $parts = is_string($url) && filter_var($url, FILTER_VALIDATE_URL) ? parse_url($url) : false;
+        if (empty($parts['host']) || !in_array(strtolower($parts['scheme'] ?? ''), ['http', 'https'], true)
+            || isset($parts['user']) || isset($parts['pass']) || ($parts['port'] ?? 1) < 1) {
+            throw new \InvalidArgumentException('connectIp requires an absolute HTTP(S) URL without credentials');
+        }
+        $host = trim($parts['host'], '[]');
+        if (IpHelper::validIp($host) && inet_pton($host) !== inet_pton($opt['connectIp'])) {
+            throw new \InvalidArgumentException('URL address differs from connectIp');
+        }
+        // 已签名的 Host 可以原样发送，但不能替换原 URL 的主机或端口。
+        $authority = $parts['host'] . (isset($parts['port']) ? ':' . $parts['port'] : '');
+        $hasHost = false;
+        foreach ($opt['headers'] as $header) {
+            if (!preg_match('/^\s*Host\s*:(.*)$/iD', $header, $match)) continue;
+            if ($hasHost || strcasecmp(trim($match[1]), $authority) !== 0) {
+                throw new \InvalidArgumentException('Pinned Host must match the URL authority');
+            }
+            $hasHost = true;
+        }
+        if (!$this->hasCurl() || !defined('CURLOPT_CONNECT_TO') || !defined('CURLOPT_PATH_AS_IS') || !defined('CURLINFO_PRIMARY_IP')) {
+            throw new HttpClientNetworkException('Connection pinning requires cURL support');
+        }
+        return $url;
+    }
+
     private function sanitizeUrl(string $raw): string
     {
         $raw = trim($raw);
@@ -357,7 +397,10 @@ class HttpClient
 
     private function executeCurlRequest(string $url, array $opt): ResponseInterface
     {
-        $ch = $this->acquire();
+        // 固定目标与普通请求双向隔离，避免复用旧连接或将固定地址带回共享池。
+        $pinned = isset($opt['connectIp']);
+        $ch = $pinned ? curl_init() : $this->acquire();
+        if ($ch === false) throw new HttpClientNetworkException('Cannot initialize cURL');
         $headers = [];
         $bounded = isset($opt['maxResponseBytes']); $headerBytes = 0; $bodyBytes = 0; $body = ''; $limitExceeded = false;
 
@@ -395,6 +438,12 @@ class HttpClient
             $response = curl_exec($ch);
             $err = curl_error($ch);
             $status = curl_getinfo($ch, CURLINFO_HTTP_CODE) ?: 0;
+            if ($pinned && $response !== false) {
+                $peer = curl_getinfo($ch, CURLINFO_PRIMARY_IP);
+                if (!$peer || inet_pton($peer) !== inet_pton($opt['connectIp'])) {
+                    throw new HttpClientNetworkException('Unexpected HTTP connection address');
+                }
+            }
             if ($bounded) {
                 if ($limitExceeded) throw new HttpClientNetworkException('Response byte limit exceeded');
                 if ($response === false || $err !== '') throw new HttpClientNetworkException($err ?: 'Incomplete bounded response');
@@ -402,6 +451,7 @@ class HttpClient
                 return new Response($status, $headers, $this->createStream($body));
             }
 
+            if ($pinned && $response === false) throw new HttpClientNetworkException($err ?: 'Pinned connection failed');
             if ($response === false) $response = '';
             if ($err && $opt['throwOnError']) throw new HttpClientNetworkException($err);
 
@@ -428,7 +478,8 @@ class HttpClient
 
             return new Response($status, $headers, $this->createStream($body));
         } finally {
-            $this->release($ch);
+            if (!$pinned) $this->release($ch);
+            elseif (is_resource($ch)) curl_close($ch);
         }
     }
 
@@ -462,7 +513,21 @@ class HttpClient
             CURLOPT_HTTPHEADER     => $headers,
         ];
 
-        if (!empty($opt['proxy'])) {
+        if (isset($opt['connectIp'])) {
+            // 只替换此独立句柄的连接地址，保留 URL 端口、Host、SNI 和签名路径。
+            // 禁用环境代理。TLS 兼容参数及 Sinter 授权例外仍由下方原逻辑处理。
+            foreach ($headers as $header) {
+                if (strpbrk($header, "\r\n") !== false) {
+                    throw new \InvalidArgumentException('Invalid pinned request header');
+                }
+            }
+            $ip = $opt['connectIp'];
+            $cfg[CURLOPT_CONNECT_TO] = ['::' . (strpos($ip, ':') === false ? $ip : '[' . $ip . ']') . ':'];
+            $cfg[CURLOPT_PROXY] = '';
+            $cfg[CURLOPT_PATH_AS_IS] = true;
+            $cfg[CURLOPT_FRESH_CONNECT] = true;
+            $cfg[CURLOPT_FORBID_REUSE] = true;
+        } elseif (!empty($opt['proxy'])) {
             $cfg[CURLOPT_PROXY] = $opt['proxy'];
             $cfg[CURLOPT_HTTPPROXYTUNNEL] = true;
         }
@@ -502,7 +567,7 @@ class HttpClient
         });
 
         $configured = curl_setopt_array($ch, $cfg);
-        if (!$configured && ($explicitTls || isset($opt['maxResponseBytes']))) throw new HttpClientNetworkException('Explicit HTTP capabilities unavailable');
+        if (!$configured && ($explicitTls || isset($opt['maxResponseBytes']) || isset($opt['connectIp']))) throw new HttpClientNetworkException('Explicit HTTP capabilities unavailable');
     }
 
     /** @param array<string,mixed> $opt */

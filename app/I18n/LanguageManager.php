@@ -62,21 +62,11 @@ class LanguageManager implements \App\Interfaces\LanguageLoaderInterface
 
         $finalItems = [];
 
+        $themes = \App\Services\Extension\ThemeHierarchy::directories($this->keyValueService->settings(), $this->themePath);
         foreach ($locales as $l) {
-            // 收集当前语种的主题语言包路径 (Parent -> Child)
-            [$parent, $children] = $this->getThemeHierarchy();
             $themeFiles = [];
-
-            if ($parent) {
-                $themeFiles[] = $this->themePath . $parent . '/Language/' . $l . '/' . $type . '.php';
-            }
-
-            // 按时间排序子主题并收集路径
-            usort($children, function ($a, $b) {
-                return (int)($a['date'] ?? 0) - (int)($b['date'] ?? 0);
-            });
-            foreach ($children as $child) {
-                $themeFiles[] = $this->themePath . $child['dir'] . '/Language/' . $l . '/' . $type . '.php';
+            foreach (array_reverse($themes) as $dir) {
+                $themeFiles[] = $this->themePath . $dir . '/Language/' . $l . '/' . $type . '.php';
             }
 
             // 调用扁平化编译引擎获取加载路径
@@ -116,15 +106,6 @@ class LanguageManager implements \App\Interfaces\LanguageLoaderInterface
         return $value;
     }
 
-    /**
-     * 获取当前主题及子主题信息
-     * @return array [ parentThemeDir|null, [['dir'=>子主题目录,'date'=>安装时间], ...] ]
-     */
-    protected function getThemeHierarchy(): array
-    {
-        $cfg = $this->keyValueService->settingGet('themes') ?: [];
-        return [$cfg['theme'] ?? null, $cfg['children'] ?? []];
-    }
 }
 
 /*

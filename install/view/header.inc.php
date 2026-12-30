@@ -8,7 +8,7 @@
     <link rel="stylesheet" href="../app/views/css/tailwind.min.css">
 </head>
 
-<body class="bg-gradient-to-br from-blue-600 to-indigo-900 min-h-screen flex items-center justify-center p-4">
+<body class="bg-linear-to-br from-blue-600 to-indigo-900 min-h-screen flex items-center justify-center p-4">
     <div class="glass-panel w-full max-w-5xl md:h-[800px] min-h-[600px] flex flex-col overflow-hidden animate-[fadeIn_0.5s_ease-out]">
         <!-- 进度条 -->
         <div class="w-full h-1.5 bg-gray-100">
@@ -25,8 +25,8 @@
             <div class="flex items-center gap-6">
                 <!-- 语言切换 -->
                 <div class="flex bg-gray-100 p-1 rounded-lg text-[10px] font-bold uppercase shrink-0">
-                    <a href="?lang=zh&step=<?php echo $step; ?>" class="px-3 py-1.5 rounded-md <?php echo $lang_code === 'zh' ? 'bg-white shadow-sm text-blue-600' : 'text-gray-400 hover:text-gray-600'; ?>">ZH</a>
-                    <a href="?lang=en&step=<?php echo $step; ?>" class="px-3 py-1.5 rounded-md <?php echo $lang_code === 'en' ? 'bg-white shadow-sm text-blue-600' : 'text-gray-400 hover:text-gray-600'; ?>">EN</a>
+                    <a href="?lang=zh&step=<?php echo $step; ?>" class="px-3 py-1.5 rounded-md <?php echo $lang_code === 'zh' ? 'bg-white shadow-xs text-blue-600' : 'text-gray-400 hover:text-gray-600'; ?>">ZH</a>
+                    <a href="?lang=en&step=<?php echo $step; ?>" class="px-3 py-1.5 rounded-md <?php echo $lang_code === 'en' ? 'bg-white shadow-xs text-blue-600' : 'text-gray-400 hover:text-gray-600'; ?>">EN</a>
                 </div>
 
                 <div class="flex gap-2 md:gap-4 text-[10px] md:text-sm overflow-x-auto no-scrollbar scroll-smooth">

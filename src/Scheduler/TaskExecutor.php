@@ -90,6 +90,7 @@ class TaskExecutor
                 // P1 #11 / v3.2 修复: FPM 模式下每 60 轮检测一次僵尸任务
                 if ($this->recoveryEngine !== null && $roundCounter++ % 60 === 0) {
                     $this->recoveryEngine->handleZombies();
+                    $this->recoveryEngine->pruneTerminalMetadata();
                 }
 
                 // 2. 获取任务
@@ -162,6 +163,11 @@ class TaskExecutor
         // 原子锁
         $lockToken = $this->redis->lock($lockKey, $ttl);
         if (!$lockToken) {
+            // 上传保护：仅使用持久化队列对普通消息的核验，受保护任务沿原排队合同。
+            if (method_exists($this->queue, 'isExecutableTask') && !$this->queue->isExecutableTask($task)) {
+                $this->log("Task {$task->id} skipped: persisted task is no longer active", 'NOTICE');
+                return;
+            }
             $this->log("Task {$task->id} is already executing or lock acquisition failed, short delay and requeue");
             // 将任务短暂延后，避免立即抢占造成 busy loop
             // 使用 reschedule 而非 requeue：不递增 retryCount，任务未被实际执行
@@ -174,6 +180,12 @@ class TaskExecutor
 
         $retained = $task->retainsFailure();
         try {
+            // 必须持锁后再读主库：另一 Worker 可能已完成先前弹出的同一任务。
+            // 上传保护：受保护任务由队列保留原行为，不调用业务、不删除历史详情。
+            if (method_exists($this->queue, 'isExecutableTask') && !$this->queue->isExecutableTask($task)) {
+                $this->log("Task {$task->id} skipped: persisted task is no longer active", 'NOTICE');
+                return;
+            }
             // 失败恢复可复用 task ID；在释放 claim 和业务回调前排除旧恢复代/旧重试消息。
             if ($retained && (!method_exists($this->queue, 'isCurrentRetainedTask') || !$this->queue->isCurrentRetainedTask($task))) return;
 
@@ -183,6 +195,7 @@ class TaskExecutor
             $this->redis->hSet('scheduler:executor:pids', $task->id, posix_getpid() . ':' . $lockToken);
 
             $startTime = microtime(true);
+            $task->startedAt = $startTime;
             $success = false;
             $errorMsg = '';
 

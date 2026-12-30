@@ -352,8 +352,7 @@ class ExtensionManager
 
         // 主题启用状态特殊修正：以全局 config.theme 为准
         if ($type === 'theme') {
-            $settingConfig = $this->kv->settingGet('config') ?? [];
-            if (($settingConfig['theme'] ?? '') === $dir) {
+            if (ThemeHierarchy::active($this->kv->settings()) === $dir) {
                 $extension['enable'] = 1;
             }
         }
@@ -451,10 +450,12 @@ class ExtensionManager
 
             // 主题状态变更同步至 KV 层（须在编译缓存清理前完成）
             if ($type === 'theme') {
-                $config = $this->kv->settingGet('config') ?? [];
+                $oldTheme = ThemeHierarchy::active($this->kv->settings());
                 if ($action === 'install') {
+                    if (!$this->kv->settingMerge('config', ['theme' => $dir])) {
+                        throw new \RuntimeException('Cannot save active theme');
+                    }
                     // ★ 旧主题降权：切换时标记为未安装（直接写 config.json，不跑脚本）
-                    $oldTheme = $config['theme'] ?? '';
                     if ($oldTheme !== '' && $oldTheme !== $dir) {
                         // 不卸载依赖关系：新主题依赖旧主题时（如子主题安装），保留父主题
                         $newDeps = $localList[$dir]['dependencies_theme'] ?? [];
@@ -463,10 +464,8 @@ class ExtensionManager
                             $this->markThemeUninstalled($oldTheme);
                         }
                     }
-                    $config['theme'] = $dir;
-                    $this->kv->settingSet('config', $config);
                 } elseif ($action === 'uninstall') {
-                    if (($config['theme'] ?? '') === $dir) {
+                    if ($oldTheme === $dir) {
                         // 构建安全回退候选池：已安装且独立（无父主题依赖）
                         $themeList = $this->getLocalList('theme');
                         $fallbackDir = '';
@@ -482,17 +481,8 @@ class ExtensionManager
                                 $fallbackDir = $tDir;
                             }
                         }
-                        $config['theme'] = $fallbackDir;
-                        try {
-                            $this->kv->settingSet('config', $config);
-                        } catch (\Exception $e) {
-                            if ($this->container) {
-                                try {
-                                    $this->container->get(\Framework\Logger\LoggerInterface::class)->error('Theme uninstall KV update failed: ' . $e->getMessage());
-                                } catch (\Throwable $t) {
-                                    error_log('Theme uninstall KV update failed: ' . $e->getMessage());
-                                }
-                            }
+                        if (!$this->kv->settingMerge('config', ['theme' => $fallbackDir])) {
+                            throw new \RuntimeException('Cannot save fallback theme');
                         }
                         if ($fallbackDir === '') {
                             if ($this->container) {

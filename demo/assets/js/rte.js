@@ -1299,9 +1299,9 @@ class WellRTE {
     return `
             <div class="rte-container flex flex-col w-full relative group">
                 <!-- Toolbar -->
-                <div class="rte-toolbar-scroll flex flex-nowrap overflow-x-auto items-center gap-1 p-2 border-b border-gray-200 dark:border-gray-700 bg-gray-50/95 dark:bg-slate-900/90 backdrop-blur-sm scroll-smooth transition-all duration-300">
+                <div class="rte-toolbar-scroll flex flex-nowrap overflow-x-auto items-center gap-1 p-2 border-b border-gray-200 dark:border-gray-700 bg-gray-50/95 dark:bg-slate-900/90 backdrop-blur-xs scroll-smooth transition-all duration-300">
                     <!-- Headings -->
-                    <select class="rte-cmd-block h-8 px-2 text-xs bg-white dark:bg-slate-800 border border-gray-300 dark:border-gray-600 rounded pt-1 flex-shrink-0">
+                    <select class="rte-cmd-block h-8 px-2 text-xs bg-white dark:bg-slate-800 border border-gray-300 dark:border-gray-600 rounded pt-1 shrink-0">
                         <option value="" selected>Format</option>
                         <option value="p">Paragraph</option>
                         <option value="h1">Heading 1</option>
@@ -1313,7 +1313,7 @@ class WellRTE {
                     </select>
 
                     <!-- Font Family -->
-                    <select class="rte-cmd-font h-8 px-2 text-xs bg-white dark:bg-slate-800 border border-gray-300 dark:border-gray-600 rounded pt-1 flex-shrink-0 w-24">
+                    <select class="rte-cmd-font h-8 px-2 text-xs bg-white dark:bg-slate-800 border border-gray-300 dark:border-gray-600 rounded pt-1 shrink-0 w-24">
                         <option value="" selected>Font</option>
                         <option value="system-ui, -apple-system, sans-serif">System</option>
                         <!-- Chinese -->
@@ -1346,7 +1346,7 @@ class WellRTE {
                     </select>
 
                     <!-- Font Size -->
-                    <select class="rte-cmd-size h-8 px-2 text-xs bg-white dark:bg-slate-800 border border-gray-300 dark:border-gray-600 rounded pt-1 flex-shrink-0 w-16">
+                    <select class="rte-cmd-size h-8 px-2 text-xs bg-white dark:bg-slate-800 border border-gray-300 dark:border-gray-600 rounded pt-1 shrink-0 w-16">
                         <option value="" selected>Size</option>
                         <option value="12px">12px</option>
                         <option value="14px">14px</option>
@@ -1358,62 +1358,62 @@ class WellRTE {
                         <option value="48px">48px</option>
                         <option value="72px">72px</option>
                     </select>
-                    <div class="w-px h-6 bg-gray-300 dark:bg-gray-600 mx-1 flex-shrink-0"></div>
+                    <div class="w-px h-6 bg-gray-300 dark:bg-gray-600 mx-1 shrink-0"></div>
                     
                     <!-- Basic -->
-                    <button type="button" data-cmd="bold" title="Bold" class="rte-btn p-1.5 rounded hover:bg-gray-200 dark:hover:bg-slate-700 flex-shrink-0"><b class="font-bold">B</b></button>
-                    <button type="button" data-cmd="italic" title="Italic" class="rte-btn p-1.5 rounded hover:bg-gray-200 dark:hover:bg-slate-700 flex-shrink-0"><i class="italic">I</i></button>
-                    <button type="button" data-cmd="underline" title="Underline" class="rte-btn p-1.5 rounded hover:bg-gray-200 dark:hover:bg-slate-700 flex-shrink-0"><u class="underline">U</u></button>
-                    <button type="button" data-cmd="strikeThrough" title="Strike" class="rte-btn p-1.5 rounded hover:bg-gray-200 dark:hover:bg-slate-700 flex-shrink-0"><s class="line-through">S</s></button>
+                    <button type="button" data-cmd="bold" title="Bold" class="rte-btn p-1.5 rounded hover:bg-gray-200 dark:hover:bg-slate-700 shrink-0"><b class="font-bold">B</b></button>
+                    <button type="button" data-cmd="italic" title="Italic" class="rte-btn p-1.5 rounded hover:bg-gray-200 dark:hover:bg-slate-700 shrink-0"><i class="italic">I</i></button>
+                    <button type="button" data-cmd="underline" title="Underline" class="rte-btn p-1.5 rounded hover:bg-gray-200 dark:hover:bg-slate-700 shrink-0"><u class="underline">U</u></button>
+                    <button type="button" data-cmd="strikeThrough" title="Strike" class="rte-btn p-1.5 rounded hover:bg-gray-200 dark:hover:bg-slate-700 shrink-0"><s class="line-through">S</s></button>
                     
-                    <div class="w-px h-6 bg-gray-300 dark:bg-gray-600 mx-1 flex-shrink-0"></div>
+                    <div class="w-px h-6 bg-gray-300 dark:bg-gray-600 mx-1 shrink-0"></div>
                     
                     <!-- Lists -->
-                    <button type="button" data-cmd="insertUnorderedList" title="Bullet List" class="rte-btn p-1.5 rounded hover:bg-gray-200 dark:hover:bg-slate-700 flex-shrink-0">
+                    <button type="button" data-cmd="insertUnorderedList" title="Bullet List" class="rte-btn p-1.5 rounded hover:bg-gray-200 dark:hover:bg-slate-700 shrink-0">
                         <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="4" cy="6" r="1.5"/><path d="M9 6h11"/><circle cx="4" cy="12" r="1.5"/><path d="M9 12h11"/><circle cx="4" cy="18" r="1.5"/><path d="M9 18h11"/></svg>
                     </button>
-                    <button type="button" data-cmd="insertOrderedList" title="Number List" class="rte-btn p-1.5 rounded hover:bg-gray-200 dark:hover:bg-slate-700 flex-shrink-0">
+                    <button type="button" data-cmd="insertOrderedList" title="Number List" class="rte-btn p-1.5 rounded hover:bg-gray-200 dark:hover:bg-slate-700 shrink-0">
                         <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 7h12M7 17h12M5 7v.01M5 17v.01m2-10a2 2 0 11-4 0 2 2 0 014 0zm0 10a2 2 0 11-4 0 2 2 0 014 0z"></path></svg>
                     </button>
-                    <button type="button" onclick="document.execCommand('formatBlock', false, 'blockquote')" title="Quote" class="rte-btn p-1.5 rounded hover:bg-gray-200 dark:hover:bg-slate-700 flex-shrink-0 font-serif font-bold text-lg">“</button>
-                    <button type="button" onclick="document.execCommand('formatBlock', false, 'pre')" title="Code Block" class="rte-btn p-1.5 rounded hover:bg-gray-200 dark:hover:bg-slate-700 flex-shrink-0 text-sm font-mono font-bold">&lt;&gt;</button>
+                    <button type="button" onclick="document.execCommand('formatBlock', false, 'blockquote')" title="Quote" class="rte-btn p-1.5 rounded hover:bg-gray-200 dark:hover:bg-slate-700 shrink-0 font-serif font-bold text-lg">“</button>
+                    <button type="button" onclick="document.execCommand('formatBlock', false, 'pre')" title="Code Block" class="rte-btn p-1.5 rounded hover:bg-gray-200 dark:hover:bg-slate-700 shrink-0 text-sm font-mono font-bold">&lt;&gt;</button>
 
 
-                    <div class="w-px h-6 bg-gray-300 dark:bg-gray-600 mx-1 flex-shrink-0"></div>
+                    <div class="w-px h-6 bg-gray-300 dark:bg-gray-600 mx-1 shrink-0"></div>
 
                     <!-- Alignment -->
-                    <button type="button" data-cmd="justifyLeft" title="Align Left" class="rte-btn p-1.5 rounded hover:bg-gray-200 dark:hover:bg-slate-700 flex-shrink-0">
+                    <button type="button" data-cmd="justifyLeft" title="Align Left" class="rte-btn p-1.5 rounded hover:bg-gray-200 dark:hover:bg-slate-700 shrink-0">
                         <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h10M4 18h16"></path></svg>
                     </button>
-                    <button type="button" data-cmd="justifyCenter" title="Align Center" class="rte-btn p-1.5 rounded hover:bg-gray-200 dark:hover:bg-slate-700 flex-shrink-0">
+                    <button type="button" data-cmd="justifyCenter" title="Align Center" class="rte-btn p-1.5 rounded hover:bg-gray-200 dark:hover:bg-slate-700 shrink-0">
                         <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M7 12h10M4 18h16"></path></svg>
                     </button>
-                    <button type="button" data-cmd="justifyRight" title="Align Right" class="rte-btn p-1.5 rounded hover:bg-gray-200 dark:hover:bg-slate-700 flex-shrink-0">
+                    <button type="button" data-cmd="justifyRight" title="Align Right" class="rte-btn p-1.5 rounded hover:bg-gray-200 dark:hover:bg-slate-700 shrink-0">
                         <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M10 12h10M4 18h16"></path></svg>
                     </button>
 
-                    <div class="w-px h-6 bg-gray-300 dark:bg-gray-600 mx-1 flex-shrink-0"></div>
+                    <div class="w-px h-6 bg-gray-300 dark:bg-gray-600 mx-1 shrink-0"></div>
 
                     <!-- Media -->
-                    <button type="button" id="rte-btn-link" title="Link" class="p-1.5 rounded hover:bg-gray-200 dark:hover:bg-slate-700 flex-shrink-0 text-blue-600">
+                    <button type="button" id="rte-btn-link" title="Link" class="p-1.5 rounded hover:bg-gray-200 dark:hover:bg-slate-700 shrink-0 text-blue-600">
                          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1"></path></svg>
                     </button>
-                    <button type="button" id="rte-btn-image" title="Image" class="p-1.5 rounded hover:bg-gray-200 dark:hover:bg-slate-700 flex-shrink-0 text-green-600">
+                    <button type="button" id="rte-btn-image" title="Image" class="p-1.5 rounded hover:bg-gray-200 dark:hover:bg-slate-700 shrink-0 text-green-600">
                         <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"></path></svg>
                     </button>
-                    <button type="button" id="rte-btn-table" title="Table" class="p-1.5 rounded hover:bg-gray-200 dark:hover:bg-slate-700 flex-shrink-0 text-gray-600">
+                    <button type="button" id="rte-btn-table" title="Table" class="p-1.5 rounded hover:bg-gray-200 dark:hover:bg-slate-700 shrink-0 text-gray-600">
                         <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 10h18M3 14h18m-9-4v8m-7-8v8m14-8v8M5 21h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v14a2 2 0 002 2z"></path></svg>
                     </button>
                     <input type="file" class="rte-image-input hidden" accept="image/*" multiple />
 
-                    <div class="w-px h-6 bg-gray-300 dark:bg-gray-600 mx-1 flex-shrink-0"></div>
+                    <div class="w-px h-6 bg-gray-300 dark:bg-gray-600 mx-1 shrink-0"></div>
 
                     <!-- Utils -->
-                     <button type="button" data-cmd="removeFormat" title="Clean" class="rte-btn p-1.5 rounded hover:bg-gray-200 dark:hover:bg-slate-700 flex-shrink-0 text-red-500">
+                     <button type="button" data-cmd="removeFormat" title="Clean" class="rte-btn p-1.5 rounded hover:bg-gray-200 dark:hover:bg-slate-700 shrink-0 text-red-500">
                         <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg>
                     </button>
 
-                    <button type="button" id="rte-btn-source" title="View Source" class="p-1.5 rounded hover:bg-gray-200 dark:hover:bg-slate-700 flex-shrink-0 text-purple-600 font-mono text-xs border border-gray-300 dark:border-gray-600">&lt;/&gt;</button>
+                    <button type="button" id="rte-btn-source" title="View Source" class="p-1.5 rounded hover:bg-gray-200 dark:hover:bg-slate-700 shrink-0 text-purple-600 font-mono text-xs border border-gray-300 dark:border-gray-600">&lt;/&gt;</button>
                 </div>
                 
                 <!-- Floating Image Toolbar (Appears on Image Click) -->
@@ -1433,18 +1433,18 @@ class WellRTE {
                 </div>
                 
                 <!-- Scroll Hint -->
-                <!-- <div class="rte-scroll-hint absolute right-0 top-0 bottom-0 w-12 bg-gradient-to-l from-white dark:from-slate-800 to-transparent pointer-events-none flex items-center justify-end pr-2 opacity-0 transition-opacity duration-300">
+                <!-- <div class="rte-scroll-hint absolute right-0 top-0 bottom-0 w-12 bg-linear-to-l from-white dark:from-slate-800 to-transparent pointer-events-none flex items-center justify-end pr-2 opacity-0 transition-opacity duration-300">
                     <span class="animate-bounce text-gray-400 dark:text-gray-500"><svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"></path></svg></span>
                 </div> -->
             </div>
 
             <!-- Content Area -->
-            <div class="rte-content p-4 pb-10 ${heightClass} text-sm text-gray-700 dark:text-gray-300 outline-none overflow-y-auto" style="${heightStyle}" contenteditable="true"></div>
+            <div class="rte-content p-4 pb-10 ${heightClass} text-sm text-gray-700 dark:text-gray-300 outline-hidden overflow-y-auto" style="${heightStyle}" contenteditable="true"></div>
 
             <!-- Bottom Actions (Emoji) -->
             <div class="absolute bottom-2 left-2 z-30">
                  <!-- Emoji Button -->
-                <button type="button" id="rte-btn-emoji" title="Emoji" class="p-1.5 rounded-full bg-gray-100 dark:bg-slate-700 hover:bg-gray-200 dark:hover:bg-slate-600 text-yellow-500 shadow-sm transition-colors border border-gray-200 dark:border-gray-600">
+                <button type="button" id="rte-btn-emoji" title="Emoji" class="p-1.5 rounded-full bg-gray-100 dark:bg-slate-700 hover:bg-gray-200 dark:hover:bg-slate-600 text-yellow-500 shadow-xs transition-colors border border-gray-200 dark:border-gray-600">
                     <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14.828 14.828a4 4 0 01-5.656 0M9 10h.01M15 10h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
                 </button>
             </div>

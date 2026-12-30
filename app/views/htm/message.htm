@@ -41,7 +41,7 @@
             <?php foreach ($actionLinks as $link) { ?>
               <a href="<?php echo htmlspecialchars($link['url'] ?? '/'); ?>"
                 <?php if (!empty($link['target'])) { ?>target="<?php echo htmlspecialchars($link['target']); ?>"<?php } ?>
-                class="inline-block rounded bg-indigo-600 px-5 py-3 text-sm font-medium text-white hover:bg-indigo-700 focus:outline-none focus:ring">
+                class="inline-block rounded bg-indigo-600 px-5 py-3 text-sm font-medium text-white hover:bg-indigo-700 focus:outline-hidden focus:ring-3">
                 <?php echo htmlspecialchars($link['label'] ?? 'Go Back Home'); ?>
               </a>
             <?php } ?>
@@ -50,7 +50,7 @@
           <?php $redirectUrl = $view->get('data.redirect.url'); ?>
           <?php if ($redirectUrl) { ?>
             <a id="msg-action-link" href="<?php echo htmlspecialchars($redirectUrl); ?>"
-              class="mt-6 inline-block rounded bg-indigo-600 px-5 py-3 text-sm font-medium text-white hover:bg-indigo-700 focus:outline-none focus:ring">
+              class="mt-6 inline-block rounded bg-indigo-600 px-5 py-3 text-sm font-medium text-white hover:bg-indigo-700 focus:outline-hidden focus:ring-3">
               Go Back Home
             </a>
             <script ajax-eval="true">

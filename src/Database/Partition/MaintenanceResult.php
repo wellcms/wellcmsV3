@@ -18,6 +18,9 @@ class MaintenanceResult
     /** @var int 检查的表数 */
     public $tablesScanned = 0;
 
+    /** @var string[] 全量维护中未登记策略、未执行 DDL 的表 */
+    public $skippedTables = array();
+
     /** @var int 新增分区数 */
     public $partitionsCreated = 0;
 

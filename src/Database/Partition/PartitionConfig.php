@@ -17,6 +17,9 @@ namespace Framework\Database\Partition;
  */
 class PartitionConfig
 {
+    const DEFAULT_ADVANCE_COUNT = 4;
+    const DEFAULT_RETENTION = 0;
+
     /** @var string 纯表名，不携带前缀（如 'forum_thread'） */
     public $table;
 
@@ -54,8 +57,8 @@ class PartitionConfig
         string $table,
         string $partitionColumn,
         string $period = 'quarter',
-        int $advanceCount = 4,
-        int $retention = 0,
+        int $advanceCount = self::DEFAULT_ADVANCE_COUNT,
+        int $retention = self::DEFAULT_RETENTION,
         ?string $subPartitionColumn = null,
         int $subPartitions = 0
     ) {

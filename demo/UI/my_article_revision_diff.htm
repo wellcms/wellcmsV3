@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<!--
+    演示文件：版本对比（对应 plugins/well_article/views/htm/my_article_revision_diff.htm）
+    布局：用户中心深色侧栏骨架
+    功能：版本徽章（V4 → V5） / 分字段左右对比（红=旧 / 绿=新） / 回滚按钮（带编辑锁）
+-->
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <title>版本对比 - 用户中心 - WellCMS 演示</title>
+    <link rel="stylesheet" href="../assets/css/dux.css">
+    <link rel="stylesheet" href="../assets/css/style.css">
+</head>
+<body class="min-h-screen bg-gray-100 dark:bg-slate-950 font-sans text-gray-800 dark:text-gray-200">
+<div class="flex min-h-screen">
+
+    <!-- 深色导航侧栏 -->
+    <aside class="fixed inset-y-0 left-0 z-40 w-64 bg-slate-900 text-slate-300 hidden lg:flex lg:flex-col border-r border-slate-800">
+        <div class="px-5 h-16 flex items-center gap-2.5 border-b border-slate-800">
+            <div class="w-8 h-8 rounded-lg bg-indigo-500 flex items-center justify-center text-white font-black text-sm shadow-lg shadow-indigo-500/30">W</div>
+            <div><div class="text-white font-extrabold leading-none tracking-tight">WellCMS</div><div class="text-[10px] text-slate-500 mt-0.5">用户中心</div></div>
+        </div>
+        <div class="px-5 py-5 border-b border-slate-800 flex items-center gap-3">
+            <span class="relative w-11 h-11 rounded-xl bg-linear-to-br from-rose-400 to-amber-500 flex items-center justify-center text-white font-black text-lg shrink-0">林<span class="absolute -bottom-0.5 -right-0.5 w-3 h-3 bg-emerald-400 rounded-full ring-2 ring-slate-900"></span></span>
+            <div class="min-w-0"><div class="text-sm font-bold text-white truncate">林晓雨</div><div class="text-[11px] text-slate-500">管理员 · UID 10001</div></div>
+        </div>
+        <nav class="flex-1 overflow-y-auto px-3 py-4 space-y-1 text-sm scrollbar-hide">
+            <div class="px-3 pb-1 text-[10px] font-bold uppercase tracking-wider text-slate-600">概览</div>
+            <a href="my_home.htm" class="flex items-center gap-3 px-3 py-2.5 rounded-xl hover:bg-white/5 hover:text-white transition-colors"><span>📊</span>个人首页</a>
+            <a href="manage_dashboard.htm" class="flex items-center gap-3 px-3 py-2.5 rounded-xl hover:bg-white/5 hover:text-white transition-colors"><span>🛡️</span>管理面板</a>
+            <div class="px-3 pt-3 pb-1 text-[10px] font-bold uppercase tracking-wider text-slate-600">内容</div>
+            <a href="my_threads.htm" class="flex items-center gap-3 px-3 py-2.5 rounded-xl hover:bg-white/5 hover:text-white transition-colors"><span>📝</span>我的帖子</a>
+            <a href="my_replies.htm" class="flex items-center gap-3 px-3 py-2.5 rounded-xl hover:bg-white/5 hover:text-white transition-colors"><span>💬</span>我的回复</a>
+            <a href="my_article_index.htm" class="flex items-center gap-3 px-3 py-2.5 rounded-xl bg-indigo-500/15 text-white font-bold"><span>📰</span>我的文章</a>
+            <a href="my_favorites.htm" class="flex items-center gap-3 px-3 py-2.5 rounded-xl hover:bg-white/5 hover:text-white transition-colors"><span>⭐</span>我的收藏</a>
+            <a href="my_collections.htm" class="flex items-center gap-3 px-3 py-2.5 rounded-xl hover:bg-white/5 hover:text-white transition-colors"><span>📁</span>我的合集</a>
+            <a href="my_drafts.htm" class="flex items-center gap-3 px-3 py-2.5 rounded-xl hover:bg-white/5 hover:text-white transition-colors"><span>🗂️</span>草稿箱</a>
+            <div class="px-3 pt-3 pb-1 text-[10px] font-bold uppercase tracking-wider text-slate-600">账号</div>
+            <a href="my_username.htm" class="flex items-center gap-3 px-3 py-2.5 rounded-xl hover:bg-white/5 hover:text-white transition-colors"><span>⚙️</span>资料设置</a>
+        </nav>
+        <div class="px-3 py-4 border-t border-slate-800">
+            <button class="ajax-post w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-rose-400 hover:bg-rose-500/10 text-sm font-bold transition-colors" data-confirm="确认退出登录？"><span>⏻</span>退出登录</button>
+        </div>
+    </aside>
+
+    <!-- 内容画布 -->
+    <div class="flex-1 lg:ml-64 min-w-0 flex flex-col">
+        <header class="sticky top-0 z-30 h-16 bg-white/80 dark:bg-slate-900/80 backdrop-blur-sm border-b border-gray-200 dark:border-slate-800 flex items-center justify-between px-4 sm:px-6 lg:px-8">
+            <div class="text-sm"><span class="text-gray-400">版本历史</span><span class="mx-1.5 text-gray-300 dark:text-slate-600">/</span><b class="text-gray-900 dark:text-white">版本对比</b></div>
+            <div class="flex items-center gap-2">
+                <button onclick="wellcms.toggleDarkMode()" class="p-2 rounded-lg hover:bg-gray-100 dark:hover:bg-white/10 transition-colors" title="切换深浅色"><span class="dark:hidden">🌙</span><span class="hidden dark:inline">☀️</span></button>
+                <span class="lg:hidden w-8 h-8 rounded-lg bg-linear-to-br from-rose-400 to-amber-500 flex items-center justify-center text-white text-sm font-bold">林</span>
+            </div>
+        </header>
+
+        <main class="flex-1 p-4 sm:p-6 lg:p-8" id="main-content">
+            <div class="bg-white dark:bg-slate-900 rounded-2xl border border-gray-200 dark:border-slate-800 shadow-xs p-6 lg:p-8">
+                <header class="mb-6">
+                    <h1 class="text-lg font-extrabold text-gray-900 dark:text-white">版本对比</h1>
+                    <p class="mt-2 flex flex-wrap items-center gap-2 text-xs font-bold text-gray-400">
+                        <span class="inline-flex items-center gap-1 rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1 text-rose-600 dark:border-rose-500/40 dark:bg-rose-500/10 dark:text-rose-400 font-mono">V4</span>
+                        <span aria-hidden="true">→</span>
+                        <span class="inline-flex items-center gap-1 rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-emerald-600 dark:border-emerald-500/40 dark:bg-emerald-500/10 dark:text-emerald-400 font-mono">V5</span>
+                    </p>
+                </header>
+
+                <div class="space-y-5">
+                    <section>
+                        <h2 class="mb-2 text-sm font-extrabold text-gray-900 dark:text-gray-100">摘要</h2>
+                        <div class="grid gap-4 md:grid-cols-2">
+                            <div class="rounded-xl border border-rose-200 bg-rose-50 p-4 dark:border-rose-500/30 dark:bg-rose-500/10">
+                                <div class="text-xs font-black uppercase tracking-wide text-rose-400">V4</div>
+                                <pre class="mt-3 whitespace-pre-wrap wrap-break-word text-sm text-gray-700 dark:text-gray-300"><del>从 Compile 的工作机制讲起，解释 3.0 如何在编译期完成碎片聚合与资产清单生成。</del></pre>
+                            </div>
+                            <div class="rounded-xl border border-emerald-200 bg-emerald-50 p-4 dark:border-emerald-500/30 dark:bg-emerald-500/10">
+                                <div class="text-xs font-black uppercase tracking-wide text-emerald-500">V5</div>
+                                <pre class="mt-3 whitespace-pre-wrap wrap-break-word text-sm text-gray-700 dark:text-gray-300"><ins>从 Compile 的工作机制讲起，解释 3.0 如何在编译期完成碎片聚合、语言包合并与资产清单生成，彻底消除运行时磁盘探测。</ins></pre>
+                            </div>
+                        </div>
+                    </section>
+                    <section>
+                        <h2 class="mb-2 text-sm font-extrabold text-gray-900 dark:text-gray-100">引用来源</h2>
+                        <div class="grid gap-4 md:grid-cols-2">
+                            <div class="rounded-xl border border-rose-200 bg-rose-50 p-4 dark:border-rose-500/30 dark:bg-rose-500/10">
+                                <div class="text-xs font-black uppercase tracking-wide text-rose-400">V4</div>
+                                <pre class="mt-3 whitespace-pre-wrap wrap-break-word text-sm text-gray-700 dark:text-gray-300"><del>1. OPcache 官方文档</del></pre>
+                            </div>
+                            <div class="rounded-xl border border-emerald-200 bg-emerald-50 p-4 dark:border-emerald-500/30 dark:bg-emerald-500/10">
+                                <div class="text-xs font-black uppercase tracking-wide text-emerald-500">V5</div>
+                                <pre class="mt-3 whitespace-pre-wrap wrap-break-word text-sm text-gray-700 dark:text-gray-300"><ins>1. OPcache 官方文档：预加载机制 · php.net
+2. 静态站点生成的构建期思想 · jamstack.org</ins></pre>
+                            </div>
+                        </div>
+                    </section>
+                </div>
+
+                <!-- 回滚（带编辑锁：lockUrl / releaseUrl） -->
+                <form class="mt-6 flex flex-wrap justify-end gap-3 border-t border-gray-100 pt-6 dark:border-slate-800" action="#" method="post" data-confirm="确认回滚到 V4？将基于该版本创建新的工作版本。">
+                    <a href="my_article_revision.htm" class="inline-flex items-center justify-center gap-1 rounded-xl border border-gray-200 bg-white px-5 py-2.5 text-sm font-bold text-gray-600 transition hover:bg-gray-50 dark:border-slate-700 dark:bg-slate-800 dark:text-gray-300">返回版本历史</a>
+                    <button class="inline-flex items-center justify-center gap-1 rounded-xl bg-indigo-600 px-5 py-2.5 text-sm font-bold text-white transition hover:bg-indigo-700 shadow-lg shadow-indigo-500/25" type="submit">回滚到 V4</button>
+                </form>
+            </div>
+        </main>
+
+        <footer class="border-t border-gray-200 dark:border-slate-800 bg-white/60 dark:bg-slate-900/60 px-6 py-4 flex flex-col sm:flex-row justify-between items-center gap-2 text-xs text-gray-400">
+            <span>© 2026 <a target="_blank" href="http://www.wellcms.com/" class="font-bold hover:text-indigo-600">WellCMS</a> 演示站 · 页面为 UI 演示稿</span>
+            <span>Processed: <b>0.0198</b>, SQL: <b>12</b></span>
+        </footer>
+    </div>
+</div>
+<script src="../assets/js/main.js"></script>
+</body>
+</html>

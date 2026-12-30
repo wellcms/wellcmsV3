@@ -7,6 +7,10 @@ declare(strict_types=1);
 
 namespace App\Session\Handler;
 
+use App\Session\Service\SessionManager;
+use Framework\Database\Interfaces\DatabaseInterface;
+use Framework\Database\Driver\PdoDriver;
+
 class DatabaseSessionHandler implements \Framework\Session\SessionHandlerInterface
 {
     use \Framework\Core\Traits\StatefulTrait;
@@ -104,6 +108,7 @@ class DatabaseSessionHandler implements \Framework\Session\SessionHandlerInterfa
     {
         if (empty($session_id)) $session_id = session_id();
 
+        $data = null;
         if (!empty($this->cacheConfig['stores']) && $this->cache) {
             $data = $this->cache->cacheWithLock(
                 'SessionHandler:' . $session_id,
@@ -119,18 +124,20 @@ class DatabaseSessionHandler implements \Framework\Session\SessionHandlerInterfa
                 5,
                 $this->maxLifetime
             );
+        }
 
-            if ($data) {
-                return (string)($data['data'] ?? '');
+        if (empty($data)) {
+            $data = $this->sessionService->read($session_id);
+            if (!empty($data) && 1 === (int)$data['bigdata']) {
+                $data = $this->getSessionDataService()->read($session_id);
             }
         }
 
-        $result = $this->sessionService->read($session_id);
-        if (!empty($result) && 1 === (int)$result['bigdata']) {
-            $result = $this->getSessionDataService()->read($session_id);
-        }
-
-        return (string)($result['data'] ?? '');
+        // 上传链路保护：保留本请求实际读到的快照（包括缓存命中），仅用于同一 SID 的回执差量。
+        $raw = (string)($data['data'] ?? '');
+        $this->setState('readSid', $session_id);
+        $this->setState('readData', $raw);
+        return $raw;
     }
 
     public function write($session_id, $session_data): bool
@@ -138,9 +145,105 @@ class DatabaseSessionHandler implements \Framework\Session\SessionHandlerInterfa
         $lastWrittenSid = $this->getState('lastWrittenSid');
         if ($this->getState('alreadyWritten') && $lastWrittenSid === $session_id) return true;
 
-        $this->setState('alreadyWritten', true);
-        $this->setState('lastWrittenSid', $session_id);
+        $initial = $this->getState('readSid') === $session_id ? $this->getState('readData') : null;
+        // 首次回执也必须走同一把锁和事务，避免只写入溢出表就返回成功。
+        $first = $initial === null || $initial === '';
+        $atomicCreate = $first && (strlen($session_data) > 255 || strpos($session_data, '"tmp_files') !== false)
+            && $this->container->has(DatabaseInterface::class);
+        if (($first && !$atomicCreate) || ($initial === $session_data && strlen($initial) <= 255 && !$this->writeCacheOn)) {
+            $ok = $this->persist($session_id, $session_data, null, $initial === $session_data);
+        } else {
+            $ok = $this->saveSnapshot($session_id, $initial, $session_data);
+        }
+        if ($ok) {
+            $this->setState('alreadyWritten', true);
+            $this->setState('lastWrittenSid', $session_id);
+        }
+        return $ok;
+    }
 
+    /** 与读缓存回填共用短锁，只覆盖重读、合并和写回，不跨越上传或业务事务。 */
+    private function saveSnapshot(string $sid, ?string $initial, string $local): bool
+    {
+        $key = 'lock:Session:' . $sid;
+        $deadline = microtime(true) + 1;
+        while (!($token = $this->cache->lock($key, 5))) {
+            if (microtime(true) >= $deadline) throw new \RuntimeException('Session save lock timeout');
+            usleep(10000);
+        }
+
+        try {
+            $db = $this->container->has(DatabaseInterface::class) ? $this->container->get(DatabaseInterface::class) : null;
+            $save = function () use ($sid, $initial, $local, $db): bool {
+                // SessionService::read 有请求内快照，锁内必须从持久层取得当前主表和溢出表。
+                $row = $this->container->get(\App\Models\SessionModel::class)->read(['id' => hex2bin($sid)]);
+                if (!$row) {
+                    if ($initial !== null && $initial !== '') return false;
+                    return $this->persist($sid, $local, [], false, $db);
+                }
+                $this->sessionService->format($row);
+                $latest = (int)$row['bigdata'] === 1 ? $this->getSessionDataService()->read($sid)['data'] ?? null : $row['data'];
+                if ($latest === null) return false;
+                // 未调用 read 的内部写入以锁内记录为基线。已读空记录不能覆盖并发创建的 SID。
+                if ($initial === '' && $latest !== '') return $latest === $local;
+                $initial = $initial ?? $latest;
+                $merged = $latest === $initial ? $local : $this->mergeReceipts($initial, $local, $latest);
+                if ($merged === null) return false;
+                $ok = $this->persist($sid, $merged, $row, false, $db);
+                if (!$ok && $db instanceof PdoDriver) {
+                    throw new \Framework\Exception\Infra\DatabaseException('Session receipt write failed');
+                }
+                return $ok;
+            };
+            // 上传保护：有池和无池 PDO 都固定事务主连接，主表与溢出表必须一同提交。
+            if (!$db instanceof PdoDriver) return $save();
+            $shard = $db->resolveShard('session', ['id' => hex2bin($sid)]);
+            return $db->inTransaction($shard) ? $save() : $db->transaction($save, 1, $shard);
+        } finally {
+            $this->cache->unlock($key, (string)$token);
+        }
+    }
+
+    /** 仅合并上传回执。未改动的条目以数据库为准，旧消费不能删除同哈希的新回执。 */
+    private function mergeReceipts(string $initial, string $local, string $latest): ?string
+    {
+        if (strpos($initial, '"tmp_files') === false && strpos($local, '"tmp_files') === false && strpos($latest, '"tmp_files') === false) {
+            return $local;
+        }
+        $before = SessionManager::unserialize($initial);
+        $current = SessionManager::unserialize($local);
+        $saved = SessionManager::unserialize($latest);
+        if (($before['user_id'] ?? null) !== ($saved['user_id'] ?? null)) return null;
+        if (($before['user_id'] ?? null) !== ($current['user_id'] ?? null)) return $local;
+
+        foreach ($before + $current + $saved as $key => $_) {
+            if ($key !== 'tmp_files' && !preg_match('/^tmp_files:[a-f0-9]{32}$/D', (string)$key)) continue;
+            $old = $before[$key] ?? [];
+            $new = $current[$key] ?? [];
+            $files = $saved[$key] ?? [];
+            if (!is_array($old) || !is_array($new) || !is_array($files)) return null;
+            if ($new === $old && isset($current[$key]) === isset($before[$key])) {
+                if (isset($saved[$key])) $current[$key] = $files;
+                else unset($current[$key]);
+                continue;
+            }
+            foreach ($old as $hash => $file) {
+                if (!isset($new[$hash]) && ($files[$hash] ?? null) === $file) unset($files[$hash]);
+            }
+            foreach ($new as $hash => $file) {
+                if (($old[$hash] ?? null) !== $file) $files[$hash] = $file;
+            }
+            if ($files || ($key === 'tmp_files' && isset($current[$key]))) {
+                $current[$key] = $files;
+            } else {
+                unset($current[$key]);
+            }
+        }
+        return SessionManager::serialize($current);
+    }
+
+    private function persist(string $session_id, string $session_data, ?array $storedSession, bool $unchangedSmall = false, ?DatabaseInterface $db = null): bool
+    {
         $capturedIp = $this->getState('capturedIp');
         $capturedUa = $this->getState('capturedUa');
         $capturedUrl = $this->getState('capturedUrl');
@@ -166,8 +269,10 @@ class DatabaseSessionHandler implements \Framework\Session\SessionHandlerInterfa
         $len = strlen($session_data);
 
         $refreshDataCache = false;
-        $storedSession = null;
-        if ($this->writeCacheOn && !empty($this->cacheConfig['stores']) && $this->cache) {
+        $locked = $storedSession !== null;
+        if ($locked) {
+            $result = $storedSession;
+        } elseif ($this->writeCacheOn && !empty($this->cacheConfig['stores']) && $this->cache) {
             $result = $this->cache->cacheWithLock(
                 'SessionHandler:' . $session_id,
                 'lock:Session:' . $session_id,
@@ -215,19 +320,14 @@ class DatabaseSessionHandler implements \Framework\Session\SessionHandlerInterfa
 
         if (empty($result)) {
             if ($len > 255) {
-                try {
-                    $this->getSessionDataService()->insert(['id' => $session_id, 'updated_at' => $now, 'data' => $session_data]);
-                    $sessionData['bigdata'] = 1;
-                    $sessionData['data'] = '';
-                } catch (\Throwable $e) {
-                    // 如果大对象表写入失败，尝试降级回原表存储（如果长度允许）或忽略
+                if (!$this->getSessionDataService()->insert(['id' => $session_id, 'updated_at' => $now, 'data' => $session_data])) {
+                    throw new \Framework\Exception\Infra\DatabaseException('Session overflow insert failed');
                 }
+                $sessionData['bigdata'] = 1;
+                $sessionData['data'] = '';
             }
-
-            try {
-                $this->sessionService->insert($sessionData);
-            } catch (\Throwable $e) {
-                // 如果插入失败可能是由于并发，由 session_write_close 逻辑决定是否需要继续
+            if (!$this->sessionService->insert($sessionData, $locked)) {
+                throw new \Framework\Exception\Infra\DatabaseException('Session insert failed');
             }
             return true;
         }
@@ -259,16 +359,20 @@ class DatabaseSessionHandler implements \Framework\Session\SessionHandlerInterfa
         if ($delayOn && $sessionData['url'] === ($storedSession['url'] ?? '')) unset($sessionData['url'], $sessionData['updated_at'], $sessionData['start_date'], $sessionData['useragent'], $sessionData['request_count']);
 
         if ($len <= 255) {
+            // 未改动的小会话仅更新元数据，防止较早启动的普通请求清掉首个并发上传。
+            if ($unchangedSmall) unset($sessionData['data'], $sessionData['bigdata']);
             $diff = array_diff_assoc($sessionData, $storedSession);
 
             if (!empty($diff)) {
                 try {
                     $affected = $this->sessionService->update($session_id, $diff);
                 } catch (\Throwable $e) {
+                    if ($locked) throw $e;
                     $affected = 0;
                 }
 
                 // 若update未命中，自动insert
+                if ($affected === 0 && ($locked || $unchangedSmall)) return false;
                 if ($affected === 0) {
                     try {
                         $this->sessionService->insert($sessionData);
@@ -278,7 +382,7 @@ class DatabaseSessionHandler implements \Framework\Session\SessionHandlerInterfa
                 }
             }
 
-            if ($result && 1 === (int)$result['bigdata']) $this->getSessionDataService()->delete($session_id);
+            if (!$unchangedSmall && $result && 1 === (int)$result['bigdata']) $this->getSessionDataService()->delete($session_id);
         } else {
             $sessionData['bigdata'] = 1;
             $sessionData['data'] = '';
@@ -288,10 +392,10 @@ class DatabaseSessionHandler implements \Framework\Session\SessionHandlerInterfa
             // 先写数据表，再写主表，防止 bigdata=1 时数据未就绪
             if (0 === (int)$result['bigdata']) {
                 try {
-                    $this->getSessionDataService()->insert(['id' => $session_id, 'updated_at' => $now, 'data' => $session_data]);
+                    if (!$this->getSessionDataService()->insert(['id' => $session_id, 'updated_at' => $now, 'data' => $session_data])) return false;
                 } catch (\Throwable $e) {
                     // 可能是并发冲突或残留记录，尝试更新
-                    $this->getSessionDataService()->update($session_id, ['updated_at' => $now, 'data' => $session_data]);
+                    if (!$this->getSessionDataService()->update($session_id, ['updated_at' => $now, 'data' => $session_data])) return false;
                 }
             } else {
                 try {
@@ -301,14 +405,17 @@ class DatabaseSessionHandler implements \Framework\Session\SessionHandlerInterfa
                     $largeDataWritten = $this->getSessionDataService()->insert(['id' => $session_id, 'updated_at' => $now, 'data' => $session_data]);
                 }
                 // 上传链路保护：仅大表成功写入且主表无差异时补齐完整会话缓存，保留新增、删除和消费结果。
-                $refreshDataCache = $largeDataWritten > 0 && empty($diff);
+                if (!$largeDataWritten) return false;
+                $refreshDataCache = empty($diff);
             }
 
             // 后写主表
             if (!empty($diff)) {
                 try {
-                    $this->sessionService->update($session_id, $diff);
+                    $updated = $this->sessionService->update($session_id, $diff);
+                    if ($locked && !$updated) return false;
                 } catch (\Throwable $e) {
+                    if ($locked) throw $e;
                     // 失败则说明记录可能被清理，尝试重新插入
                     try {
                         $this->sessionService->insert($sessionData);
@@ -322,7 +429,12 @@ class DatabaseSessionHandler implements \Framework\Session\SessionHandlerInterfa
 
         if (($this->writeCacheOn || $refreshDataCache) && !empty($this->cacheConfig['stores']) && $this->cache) {
             $sessionData['updated_at'] = $now;
-            $this->cache->set('SessionHandler:' . $session_id, array_merge($result, $sessionData), $this->maxLifetime);
+            // 上传链路保护：事务回滚时不得发布尚未提交的新增或消费结果。
+            $publish = function () use ($session_id, $result, $sessionData): void {
+                $this->cache->set('SessionHandler:' . $session_id, array_merge($result, $sessionData), $this->maxLifetime);
+            };
+            if ($db instanceof PdoDriver) $db->afterCommit($publish);
+            else $publish();
         }
 
         return true;

@@ -39,6 +39,9 @@ class PdoDriver implements \Framework\Database\Interfaces\DatabaseInterface, \Fr
     /** @var bool 事务内部标记，Swoole 环境下由于 PoolManager 是单例，此属性仅供 FPM 使用 */
     protected $inTransaction = false;
 
+    /** @var array|null 无池事务独占的主连接及分片，协程使用各自的上下文。 */
+    private $transactionBinding;
+
     /** @var callable[] FPM/CLI 事务提交后回调 */
     protected $afterCommitCallbacks = [];
 
@@ -222,6 +225,11 @@ class PdoDriver implements \Framework\Database\Interfaces\DatabaseInterface, \Fr
         // 而是利用协程上下文防止单次请求内的重复创建），
         // 但为了支持 Pool 的创建逻辑，我们允许通过上下文标记来强制创建新连接。
         $ctx = self::coroContext();
+        $binding = $ctx === null ? $this->transactionBinding : ($ctx['dbTransaction:' . spl_object_id($this)] ?? null);
+        if ($binding !== null) {
+            if ($binding[0] !== $shard) throw new \RuntimeException('Cross-shard query violation: active transaction on another shard');
+            return $binding[1];
+        }
         $isCoroutine = $ctx !== null;
 
         // 构建当前请求所需的 DSN 配置
@@ -236,7 +244,7 @@ class PdoDriver implements \Framework\Database\Interfaces\DatabaseInterface, \Fr
             $masterCfg['driver'] = $cfg['driver'];
 
             if ($isCoroutine) {
-                $cacheKey = "db_master_{$shard}";
+                $cacheKey = 'db_master_' . spl_object_id($this) . ':' . $shard;
                 if (!isset($ctx[$cacheKey])) {
                     $ctx[$cacheKey] = $this->createConnectionForNode($masterCfg, 'master', $shard, $masterCfg['node_id'] ?? 'master');
                     $map = (array)($ctx['dbConnectionMap'] ?? []);
@@ -574,15 +582,79 @@ class PdoDriver implements \Framework\Database\Interfaces\DatabaseInterface, \Fr
         $pdo = $this->connect('slave', $shard);
         try {
             $stmt = $this->logAndExec($pdo, $sql, $params);
-            $result = $stmt->fetch();
+            // 上传保护：2026-11-06 三数据库修复；单行与批读共用原 BYTEA 还原，MySQL/SQLite 标量不变。
+            // 本次授权仅统一数值读出，保留二进制 IP、哈希和文本字段。
+            $result = self::normalizeFetchResult($stmt, $pdo->getAttribute(PDO::ATTR_DRIVER_NAME));
             $stmt = null;
             $this->maybeCollectGarbage();
-            // 上传保护：2026-11-06 三数据库修复；单行与批读共用原 BYTEA 还原，MySQL/SQLite 标量不变。
-            return $result !== false ? self::normalizeFetchResult([$result])[0] : [];
+            return $result[0] ?? [];
         } finally {
             $this->release($pdo);
             unset($where, $orderBy, $fields, $sql, $params);
         }
+    }
+
+    /**
+     * 读取结果时保留数据库列类型。旧调用仍可传入已取出的数组，此时不猜测字符串类型。
+     * MySQL 和 PostgreSQL 每列只读取一次结果元数据，无需查询表结构。
+     */
+    // 上传保护：2026-11-06 业主批准兼容修复；批量主库读取复用同一 BYTEA 还原，不改变原转换规则。
+    public static function normalizeFetchResult(iterable $rows, string $driver = ''): array
+    {
+        $statement = $rows instanceof \PDOStatement ? $rows : null;
+        if ($statement) $statement->setFetchMode(PDO::FETCH_ASSOC);
+        $sqlite = $driver === 'sqlite';
+        $typed = $statement && in_array($driver, ['mysql', 'pgsql', 'sqlite'], true);
+        $columnCount = $typed ? $statement->columnCount() : 0;
+        $integer = $decimal = $result = [];
+        foreach ($rows as $i => $row) {
+            // 同名列在关联数组中会折叠，无法再按位置匹配元数据。
+            $matchColumns = $typed && count($row) === $columnCount;
+            $index = -1;
+            foreach ($row as $key => $value) {
+                ++$index;
+                if (is_resource($value) && get_resource_type($value) === 'stream') {
+                    $row[$key] = stream_get_contents($value);
+                    continue;
+                }
+                if (is_float($value)) {
+                    $row[$key] = is_finite($value) ? json_encode($value, JSON_PRESERVE_ZERO_FRACTION) : (string)$value;
+                    continue;
+                }
+                if (!$matchColumns) continue;
+                // 只处理 PHP 能无损表示的整数字符串。小数和超出范围的 BIGINT 保留原文。
+                $number = is_string($value) && strlen($value) <= 20 ? filter_var($value, FILTER_VALIDATE_INT) : false;
+                if ($number === false && !($sqlite && is_int($value))) continue;
+
+                if ($sqlite) {
+                    // SQLite 表达式的存储类型可逐行变化，必须在游标移走前判断。
+                    if (is_string($value) || !isset($decimal[$key])) {
+                        $meta = $statement->getColumnMeta($index);
+                        if (($meta['native_type'] ?? '') !== 'integer') continue;
+                        // SQLite 可能将 22.00 存为整数，仍遵守小数列声明。
+                        if (!isset($decimal[$key])) {
+                            $declared = $meta['sqlite:decl_type'] ?? '';
+                            $decimal[$key] = preg_match('/^(?:DECIMAL|NUMERIC|REAL|FLOAT|DOUBLE)\b/i', $declared)
+                                && !preg_match('/\(\s*\d+\s*,\s*0\s*\)/', $declared);
+                        }
+                    }
+                    if ($decimal[$key]) $row[$key] = (string)$value;
+                    elseif (is_string($value)) $row[$key] = $number;
+                    continue;
+                }
+                if (!isset($integer[$key])) {
+                    // PgSqlGrammar 将 BIGINT UNSIGNED 映射为 NUMERIC(20,0)。
+                    $type = $statement->getColumnMeta($index)['native_type'] ?? '';
+                    $integer[$key] = in_array($type, [
+                        'TINY', 'SHORT', 'INT24', 'LONG', 'LONGLONG', 'DECIMAL', 'NEWDECIMAL',
+                        'int2', 'int4', 'int8', 'numeric',
+                    ], true);
+                }
+                if ($integer[$key]) $row[$key] = $number;
+            }
+            $result[$i] = $row;
+        }
+        return $result;
     }
 
     /**
@@ -591,22 +663,6 @@ class PdoDriver implements \Framework\Database\Interfaces\DatabaseInterface, \Fr
      * 注意：本方法默认使用 OFFSET 分页，适用于中小数据量场景。
      * 千万级大数据表请使用游标分页，避免 OFFSET 性能瓶颈（参见项目游标分页铁律）。
      */
-    /**
-     * 将 PDO fetchAll 结果中的流资源（如 pgsql BYTEA）转换为字符串
-     */
-    // 上传保护：2026-11-06 业主批准兼容修复；批量主库读取复用同一 BYTEA 还原，不改变原转换规则。
-    public static function normalizeFetchResult(array $rows): array
-    {
-        foreach ($rows as $i => $row) {
-            foreach ($row as $k => $v) {
-                if (\is_resource($v) && \get_resource_type($v) === 'stream') {
-                    $rows[$i][$k] = \stream_get_contents($v);
-                }
-            }
-        }
-        return $rows;
-    }
-
     public function query(string $table, array $where = [], array $orderBy = [], int $page = 1, int $pageSize = 20, string $key = '', array $fields = ['*']): array
     {
         $shard = $this->resolveShard($table, $where);
@@ -617,7 +673,7 @@ class PdoDriver implements \Framework\Database\Interfaces\DatabaseInterface, \Fr
 
         try {
             $stmt = $this->logAndExec($pdo, $sql, $params);
-            $result = $this->normalizeFetchResult($stmt->fetchAll());
+            $result = self::normalizeFetchResult($stmt, $pdo->getAttribute(PDO::ATTR_DRIVER_NAME));
             $stmt = null;
             $this->maybeCollectGarbage();
             empty($result) ? $result = [] : $key && $result = array_column($result, null, $key);
@@ -845,12 +901,17 @@ class PdoDriver implements \Framework\Database\Interfaces\DatabaseInterface, \Fr
         // 连接被强制清理时不能让旧事务回调泄漏到后续请求/事务。
         $this->clearTransactionCallbacks();
 
-        // 清理当前运行模式下的连接缓存
+        // 强制关闭时丢弃未完成的无池事务，即使调用方还持有 PDO 引用。
         $ctx = self::coroContext();
+        $binding = $ctx === null ? $this->transactionBinding : ($ctx['dbTransaction:' . spl_object_id($this)] ?? null);
+        if ($binding !== null) {
+            $this->setTransactionState(false);
+            if ($binding[1]->inTransaction()) $binding[1]->rollBack();
+        }
         if ($ctx !== null) {
             $map = $ctx['dbConnectionMap'] ?? [];
             foreach ($map as $oid => $cacheKey) {
-                if (strpos((string)$cacheKey, 'db_master_') === 0) {
+                if (strpos((string)$cacheKey, 'db_master_' . spl_object_id($this) . ':') === 0) {
                     unset($ctx[$cacheKey], $map[$oid]);
                 }
             }
@@ -1145,6 +1206,7 @@ class PdoDriver implements \Framework\Database\Interfaces\DatabaseInterface, \Fr
     {
         $ctx = self::coroContext();
         if ($ctx !== null) {
+            if (($ctx['dbTransaction:' . spl_object_id($this)][1] ?? null) === $pdo) return;
             $map = $ctx['dbConnectionMap'] ?? [];
             $oid = spl_object_id($pdo);
             if (isset($map[$oid])) {
@@ -1182,6 +1244,10 @@ class PdoDriver implements \Framework\Database\Interfaces\DatabaseInterface, \Fr
         $pdo = $this->connect('master', $shard);
         $ok = $pdo->beginTransaction();
         if ($ok) {
+            // 上传保护：主表、溢出表及附件操作在提交或回滚前共用同一物理连接。
+            $ctx = self::coroContext();
+            if ($ctx === null) $this->transactionBinding = [$shard, $pdo];
+            else $ctx['dbTransaction:' . spl_object_id($this)] = [$shard, $pdo];
             $this->resetTransactionCallbacks();
             $this->setTransactionState(true);
         }
@@ -1365,7 +1431,7 @@ class PdoDriver implements \Framework\Database\Interfaces\DatabaseInterface, \Fr
     {
         $ctx = self::coroContext();
         if ($ctx !== null) {
-            return $ctx['inTransaction'] ?? false;
+            return $ctx['inTransaction:' . spl_object_id($this)] ?? false;
         }
         return $this->inTransaction;
     }
@@ -1378,8 +1444,10 @@ class PdoDriver implements \Framework\Database\Interfaces\DatabaseInterface, \Fr
     {
         $ctx = self::coroContext();
         if ($ctx !== null) {
-            $ctx['inTransaction'] = $state;
+            $ctx['inTransaction:' . spl_object_id($this)] = $state;
+            if (!$state) unset($ctx['dbTransaction:' . spl_object_id($this)]);
         } else {
+            if (!$state) $this->transactionBinding = null;
             $this->inTransaction = $state;
         }
     }

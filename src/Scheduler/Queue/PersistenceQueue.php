@@ -37,6 +37,9 @@ class PersistenceQueue implements TaskQueueInterface
     /** @var EventBus|null */
     private $eventBus;
 
+    /** @var \Framework\Scheduler\SuccessStatsRecorder */
+    private $successStats;
+
     /**
      * @param TaskQueueInterface  $inner
      * @param TaskStorageInterface $storage
@@ -53,6 +56,7 @@ class PersistenceQueue implements TaskQueueInterface
         $this->storage = $storage;
         $this->redis = $redis;
         $this->eventBus = $eventBus;
+        $this->successStats = new \Framework\Scheduler\SuccessStatsRecorder($redis);
     }
 
     /**
@@ -78,6 +82,20 @@ class PersistenceQueue implements TaskQueueInterface
     {
         if (!method_exists($this->storage, 'isCurrentRetainedTask')) throw new \LogicException('Retained task storage is unavailable');
         return $this->storage->isCurrentRetainedTask($task);
+    }
+
+    /** 在执行锁内核验普通消息，避免已取消、已完成或已替换的旧消息再次执行。 */
+    public function isExecutableTask(Task $task): bool
+    {
+        // 上传保护：存储生命周期及上传相关 Job 沿原合同执行；留存任务另有恢复代核验。
+        if ($task->retainsFailure() || !empty($task->args['storageLifecycle']) || in_array($task->className, [
+            'App\\Jobs\\TempUploadCleanupJob', 'App\\Jobs\\VerifyIntegrityJob',
+            'App\\Jobs\\ImageCleanupJob', 'App\\Jobs\\UploadToCloudJob',
+        ], true)) return true;
+
+        $state = $this->storage->readTaskState($task->id);
+        return $state !== null && $state['dedupeKey'] === $task->dedupeKey
+            && in_array($state['status'], [Task::STATUS_PENDING, Task::STATUS_RETRYING, Task::STATUS_RUNNING], true);
     }
 
     private function publishRegistered(Task $task): void
@@ -296,19 +314,13 @@ class PersistenceQueue implements TaskQueueInterface
             ]);
         }
 
-        $ttl = 3 * 24 * 3600; // 3 天 
-
         // 直接操作 Redis 索引（不调用 inner，防止 remove → hDel）
         $this->redis->zRem('scheduler:queue:zset', $task->id);
-        $this->redis->zAdd('scheduler:stats:success', [$task->completedAt => $task->id]);
-        $this->redis->expire('scheduler:stats:success', $ttl);
         $this->redis->zRem('scheduler:running:zset', $task->id);
         $this->redis->hSet('scheduler:queue:hash', $task->id, json_encode($task->toArray()));
 
-        // 记录执行时间
         $elapsed = $task->completedAt - ($task->startedAt ?: $task->completedAt);
-        $this->redis->hSet('scheduler:execution_times', $task->id, (string)$elapsed);
-        $this->redis->expire('scheduler:execution_times', $ttl);
+        $this->successStats->record($task);
 
         if ($this->eventBus !== null) {
             $this->eventBus->emit('task.completed', [

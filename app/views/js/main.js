@@ -298,6 +298,13 @@ class WellCMSUI {
     };
 
     const dialogId = "wellcms-global-dialog";
+    const previous = document.getElementById(dialogId);
+    if (previous?.classList.contains("hidden")) previous.remove();
+
+    // 表单上的确认或错误提示保留原窗口，控件 ID 彼此独立。
+    let suffix = "";
+    let depth = 0;
+    while (document.getElementById(dialogId + suffix)) suffix = "--" + (++depth);
     const maxWidthClass = sizeClasses[size] || sizeClasses.md;
 
     let iconHtml = "";
@@ -312,22 +319,22 @@ class WellCMSUI {
     let buttonsHtml = "";
     if (type === "confirm" || onCancel || options.cancelText) {
       buttonsHtml = `
-                <button type="button" class="w-full inline-flex justify-center rounded-xl border border-transparent shadow-sm px-4 py-2 bg-blue-600 text-base font-medium text-white hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 sm:ml-3 sm:w-auto sm:text-sm" id="dialog-confirm-btn">${confirmText}</button>
-                <button type="button" class="mt-3 w-full inline-flex justify-center rounded-xl border border-gray-300 dark:border-gray-600 shadow-sm px-4 py-2 bg-white dark:bg-slate-800 text-base font-medium text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-slate-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 sm:mt-0 sm:ml-3 sm:w-auto sm:text-sm" id="dialog-cancel-btn">${cancelText}</button>
+                <button type="button" class="w-full inline-flex justify-center rounded-xl border border-transparent shadow-xs px-4 py-2 bg-blue-600 text-base font-medium text-white hover:bg-blue-700 focus:outline-hidden focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 sm:ml-3 sm:w-auto sm:text-sm" id="dialog-confirm-btn${suffix}">${confirmText}</button>
+                <button type="button" class="mt-3 w-full inline-flex justify-center rounded-xl border border-gray-300 dark:border-gray-600 shadow-xs px-4 py-2 bg-white dark:bg-slate-800 text-base font-medium text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-slate-700 focus:outline-hidden focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 sm:mt-0 sm:ml-3 sm:w-auto sm:text-sm" id="dialog-cancel-btn${suffix}">${cancelText}</button>
             `;
     } else {
       buttonsHtml = `
-                <button type="button" class="w-full inline-flex justify-center rounded-xl border border-transparent shadow-sm px-4 py-2 bg-blue-600 text-base font-medium text-white hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 sm:ml-3 sm:w-auto sm:text-sm" id="dialog-confirm-btn">${confirmText}</button>
+                <button type="button" class="w-full inline-flex justify-center rounded-xl border border-transparent shadow-xs px-4 py-2 bg-blue-600 text-base font-medium text-white hover:bg-blue-700 focus:outline-hidden focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 sm:ml-3 sm:w-auto sm:text-sm" id="dialog-confirm-btn${suffix}">${confirmText}</button>
             `;
     }
 
     const html = `
-            <div id="${dialogId}" class="relative z-[60]" aria-labelledby="modal-title" role="dialog" aria-modal="true">
-                <div class="fixed inset-0 bg-gray-900/50 backdrop-blur-sm transition-opacity" id="dialog-backdrop"></div>
+            <div id="${dialogId}${suffix}" class="relative z-[60]" aria-labelledby="modal-title${suffix}" role="dialog" aria-modal="true">
+                <div class="fixed inset-0 bg-gray-900/50 backdrop-blur-xs transition-opacity" id="dialog-backdrop${suffix}"></div>
                 <div class="fixed inset-0 z-[61] overflow-y-auto">
                     <div class="flex min-h-full items-center justify-center p-4 text-center">
                         <div class="relative transform overflow-hidden rounded-2xl bg-white dark:bg-slate-900 border border-white/20 text-left shadow-2xl transition-all w-full max-w-[calc(100vw-2rem)] ${maxWidthClass} glass-panel">
-                             <button type="button" class="absolute top-4 right-4 text-gray-400 hover:text-gray-500 hover:bg-gray-100 dark:hover:bg-white/10 rounded-full p-1 transition-colors" id="dialog-close-x">
+                             <button type="button" class="absolute top-4 right-4 text-gray-400 hover:text-gray-500 hover:bg-gray-100 dark:hover:bg-white/10 rounded-full p-1 transition-colors" id="dialog-close-x${suffix}">
                                 <svg class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
                                 </svg>
@@ -336,9 +343,9 @@ class WellCMSUI {
                                 <div class="sm:flex sm:items-start">
                                     <div class="mt-3 text-center sm:mt-0 sm:text-left w-full">
                                         ${iconHtml}
-                                        <h3 class="text-lg font-medium leading-6 text-gray-900 dark:text-white text-center mb-4" id="modal-title">${title}</h3>
+                                        <h3 class="text-lg font-medium leading-6 text-gray-900 dark:text-white text-center mb-4" id="modal-title${suffix}">${title}</h3>
                                         <div class="mt-2 max-h-[70vh] overflow-y-auto custom-scrollbar">
-                                            <div class="text-sm text-gray-500 dark:text-gray-400 break-words">${body}</div>
+                                            <div data-dialog-body class="text-sm text-gray-500 dark:text-gray-400 wrap-break-word">${body}</div>
                                         </div>
                                     </div>
                                 </div>
@@ -355,7 +362,7 @@ class WellCMSUI {
     document.body.insertAdjacentHTML("beforeend", html);
 
     // Execute Scripts
-    const dialogEl = document.getElementById(dialogId);
+    const dialogEl = document.getElementById(dialogId + suffix);
     const scripts = dialogEl.querySelectorAll("script");
     scripts.forEach((oldScript) => {
       const newScript = document.createElement("script");
@@ -366,10 +373,10 @@ class WellCMSUI {
       oldScript.parentNode.replaceChild(newScript, oldScript);
     });
 
-    const confirmBtn = document.getElementById("dialog-confirm-btn");
-    const cancelBtn = document.getElementById("dialog-cancel-btn");
-    const closeXBtn = document.getElementById("dialog-close-x");
-    const backdrop = document.getElementById("dialog-backdrop");
+    const confirmBtn = dialogEl.querySelector("#dialog-confirm-btn" + suffix);
+    const cancelBtn = dialogEl.querySelector("#dialog-cancel-btn" + suffix);
+    const closeXBtn = dialogEl.querySelector("#dialog-close-x" + suffix);
+    const backdrop = dialogEl.querySelector("#dialog-backdrop" + suffix);
 
     const closeDialog = () => {
       dialogEl.remove();
@@ -385,6 +392,7 @@ class WellCMSUI {
     if (cancelBtn) cancelBtn.onclick = closeDialog;
     if (closeXBtn) closeXBtn.onclick = closeDialog;
     if (backdrop) backdrop.onclick = closeDialog;
+    return dialogEl;
   }
 
   alert(message, title = "Alert", size = "md") {
@@ -673,7 +681,7 @@ class WellCMSUI {
       popup.innerHTML = `
                 <div class="p-4 border-b border-gray-100 dark:border-gray-700 bg-gray-50/50 dark:bg-white/5">
                     <div class="flex items-center">
-                        <img src="${user.avatar || "https://ui-avatars.com/api/?name=User&background=random"}" class="h-10 w-10 rounded-full border border-white dark:border-gray-600 shadow-sm">
+                        <img src="${user.avatar || "https://ui-avatars.com/api/?name=User&background=random"}" class="h-10 w-10 rounded-full border border-white dark:border-gray-600 shadow-xs">
                         <div class="ml-3 overflow-hidden">
                             <p class="flex items-start text-sm font-bold text-gray-900 dark:text-white truncate">${user.username || "User"}</p>
                             <p class="flex items-start text-xs text-gray-500 truncate">${user.groupname || ""}</p>
@@ -1423,6 +1431,30 @@ class WellCMSUI {
   // Advanced File Upload (Chunk / Drag & Drop)
   // =========================================================================
 
+  // 上传链路保护：同一表单的上传、删除和提交共享标识，不放入全站配置。
+  bindUploadScope(form, scope) {
+    const field = form.elements.namedItem("uploadScope") || document.createElement("input");
+    field.type = "hidden";
+    field.name = "uploadScope";
+    field.value = /^[a-f0-9]{32}$/.test(scope) ? scope :
+      Array.from(window.crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, "0")).join("");
+    if (!field.form) form.appendChild(field);
+    return field.value;
+  }
+
+  async removePendingUpload(item, url, hash, uploadScope, csrfToken) {
+    const button = item.querySelector(".delete-temp");
+    button.disabled = true;
+    try {
+      const result = await this.post(url, { action: "delete_temp", hash, uploadScope, _csrf_token: csrfToken });
+      if (result.code !== 0) throw new Error(result.message);
+      item.remove();
+    } catch (error) {
+      button.disabled = false;
+      this.toast(error.message, "error");
+    }
+  }
+
   /**
    * Chunked File Upload with Resume/Fast Upload capability
    * 上传链路保护（用户要求，2026-10-10；见根目录 AGENTS.md）：
@@ -1446,25 +1478,16 @@ class WellCMSUI {
     const filename = file.name;
     const filesize = file.size;
 
-    // Calculate Hash for Deduplication / Resume (Optimized for large files)
+    // 上传链路保护：64 位声明只能是完整文件的 SHA-256。超过默认单文件上限
+    // 时不整文件驻留内存，沿用空声明，由服务端合并流计算完整摘要。
     let filehash = "";
-    if (window.crypto && window.crypto.subtle) {
-      let hashData;
-      if (filesize > 5 * 1024 * 1024) {
-        // Semi-hash for large files: first 1MB + last 1MB + metadata for performance
-        const head = file.slice(0, 1024 * 1024);
-        const tail = file.slice(filesize - 1024 * 1024);
-        hashData = new Blob([head, tail, filename, filesize.toString()]);
-      } else {
-        hashData = file;
-      }
-      const buf = await hashData.arrayBuffer();
-      const digest = await crypto.subtle.digest("SHA-256", buf);
+    if (!window.crypto || !window.crypto.subtle) {
+      if (typeof this.md5 === "function") filehash = this.md5(filename + filesize);
+    } else if (filesize <= 50 * 1024 * 1024) {
+      const digest = await window.crypto.subtle.digest("SHA-256", await file.arrayBuffer());
       filehash = Array.from(new Uint8Array(digest))
         .map((b) => b.toString(16).padStart(2, "0"))
         .join("");
-    } else {
-      filehash = this.md5(filename + filesize);
     }
 
     // Append extra helper
@@ -1480,6 +1503,8 @@ class WellCMSUI {
     initFd.append("filename", filename);
     initFd.append("filesize", filesize);
     initFd.append("filehash", filehash);
+    initFd.append("preferred_chunk_size", preferredChunkSize);
+    initFd.append("supports_direct", "1");
     appendExtra(initFd);
 
     let initResp;
@@ -1516,6 +1541,18 @@ class WellCMSUI {
     // 2. Chunk Loop
     const data = initResp.data || {};
     const chunkSize = data.chunkSize || preferredChunkSize;
+    if (data.uploadMode === "direct" && filesize <= chunkSize && !(data.uploaded && data.uploaded.length)) {
+      const directFd = new FormData();
+      directFd.append("action", "direct");
+      directFd.append("filename", filename);
+      directFd.append("filesize", filesize);
+      directFd.append("filehash", filehash);
+      directFd.append("file", file);
+      appendExtra(directFd);
+      const result = await this.post(url, directFd, onProgress);
+      if (!result.code && onChunk) onChunk(1, 1);
+      return result;
+    }
     const totalChunks = Math.ceil(filesize / chunkSize);
     const uploadedChunks = new Set(data.uploaded || []);
     const uploadId = data.uploadId || filehash;
@@ -1748,7 +1785,7 @@ class WellCMSUI {
                             </div>
                             <div class="flex justify-between items-center bg-blue-50 dark:bg-blue-900/20 p-3 rounded-xl border border-blue-100 dark:border-blue-900/30">
                                 <span class="text-xs text-blue-600 dark:text-blue-400 font-medium">Preview</span>
-                                <div class="w-10 h-10 ${maskClass} overflow-hidden border-2 border-white shadow-sm">
+                                <div class="w-10 h-10 ${maskClass} overflow-hidden border-2 border-white shadow-xs">
                                     <canvas id="cropper-preview" class="w-full h-full"></canvas>
                                 </div>
                             </div>
@@ -2314,81 +2351,60 @@ class WellCMSUI {
    * @param {string} title - Modal Title
    * @param {Object} options - {size, delay, callback, arg}
    */
-  async ajaxModal(url, title, options = {}) {
-    const { size = "md", delay = 0, callback, arg } = options;
-
-    // Show Loading State using current dialog system
-    const jmodalAttr =
-      size === "lg" ? "max-w-4xl" : size === "sm" ? "max-w-sm" : "max-w-lg";
+  ajaxModal(url, title, options = {}) {
+    const { size, callback, arg } = options;
+    const previous = document.querySelector("body > [data-well-ajax-dialog]");
+    if (previous) {
+      // 内联点击和事件委托可能同时触发。只合并仍在加载的同地址请求。
+      if (!previous.classList.contains("hidden") && previous.dataset.wellAjaxDialog === url && previous.pendingRequest) {
+        return previous.pendingRequest;
+      }
+      previous.remove();
+    }
 
     const jmodal = this.dialog({
+      size,
       title: title || "Loading...",
       body: `<div class="flex justify-center items-center p-12">
                 <svg class="animate-spin h-8 w-8 text-blue-500" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path></svg>
             </div>`,
     });
 
-    const loadContent = () => {
-      return new Promise((resolve, reject) => {
-        const xhr = new XMLHttpRequest();
-        xhr.open("GET", url, true);
-        xhr.onload = () => {
-          if (xhr.status >= 200 && xhr.status < 300) resolve(xhr.responseText);
-          else reject(new Error(`HTTP error! status: ${xhr.status}`));
-        };
-        xhr.onerror = () => reject(new Error("Network Error or CORS Blocked"));
-        xhr.send();
-      });
-    };
-
-    try {
-      const html = await loadContent();
+    jmodal.dataset.wellAjaxDialog = url;
+    const isCurrent = () => jmodal.isConnected && !jmodal.classList.contains("hidden");
+    jmodal.pendingRequest = new Promise((resolve, reject) => {
+      const xhr = new XMLHttpRequest();
+      xhr.open("GET", url, true);
+      xhr.onload = () => {
+        if (xhr.status >= 200 && xhr.status < 300) resolve(xhr.responseText);
+        else reject(new Error(`HTTP error! status: ${xhr.status}`));
+      };
+      xhr.onerror = () => reject(new Error("Network Error or CORS Blocked"));
+      xhr.send();
+    }).then(async (html) => {
+      // 只更新发起请求的实例，旧响应不能覆盖后来打开的窗口。
+      if (!isCurrent()) return;
       const result = this.getTitleBodyScriptCss(html);
+      jmodal.querySelector("[data-dialog-body]").innerHTML =
+        result.body || '<div class="text-center p-8 text-gray-500">Empty Content</div>';
+      if (title || result.title) jmodal.querySelector("h3").innerText = title || result.title;
 
-      // Update Dialog Content
-      const dialogEl = document.getElementById("wellcms-global-dialog");
-      if (dialogEl) {
-        const bodyContainer = dialogEl.querySelector(".break-words");
-        const titleEl = dialogEl.querySelector("#modal-title");
-
-        if (bodyContainer) {
-          bodyContainer.innerHTML =
-            result.body ||
-            '<div class="text-center p-8 text-gray-500">Empty Content</div>';
-        }
-        if (titleEl && (result.title || title)) {
-          titleEl.innerText = title || result.title;
-        }
-
-        // Adjust size if specified
-        const panel = dialogEl.querySelector(".glass-panel");
-        if (panel) {
-          panel.classList.remove("sm:max-w-lg", "sm:max-w-sm", "sm:max-w-4xl");
-          panel.classList.add(`sm:${jmodalAttr}`);
-        }
-      }
-
-      // Load Styles
       this.evalStylesheet(result.stylesheet_links);
-
-      // Load & Eval Scripts
-      const evalArgs = { jmodal, callback, arg };
-      if (result.script_srcs.length > 0) {
-        this.requireScripts(result.script_srcs, () => {
-          this.evalScript(result.script_sections, evalArgs);
-        });
-      } else {
-        this.evalScript(result.script_sections, evalArgs);
+      if (result.script_srcs.length) {
+        await this.requireScripts(result.script_srcs);
       }
-
+      if (!isCurrent()) return;
+      this.evalScript(result.script_sections, { jmodal, callback, arg });
       return jmodal;
-    } catch (err) {
+    }).catch(err => {
+      if (!isCurrent()) return;
       console.error("ajaxModal Error:", err);
+      jmodal.remove();
       this.toast(`${err.message || "Failed to load"} (URL: ${url})`, "error");
-      // Cleanup: remove the loading dialog if it's still there
-      const loadingDialog = document.getElementById("wellcms-global-dialog");
-      if (loadingDialog) loadingDialog.remove();
-    }
+    }).finally(() => {
+      delete jmodal.pendingRequest;
+    });
+    return jmodal.pendingRequest;
   }
 
   getTitleBodyScriptCss(s) {
@@ -2505,7 +2521,9 @@ class WellCMSUI {
   }
 
   requireScripts(scripts, callback) {
-    Promise.all(scripts.map((src) => this.loadScript(src)))
+    const loaded = Promise.all(scripts.map((src) => this.loadScript(src)));
+    if (!callback) return loaded;
+    return loaded
       .then(callback)
       .catch((err) => console.error("Error loading scripts:", err));
   }

@@ -83,9 +83,25 @@ class UploadService
         $this->setState('language', $request->getAttribute(\App\Interfaces\LanguageLoaderInterface::class));
         $this->setState('session', $request->getAttribute(\Framework\Session\SessionInterface::class));
         $this->setState('ip', \Framework\Utils\IpHelper::ip($request->getServerParams()));
+        $this->setState('receiptKey', self::receiptKey($request));
         // 可选: 从 request param 读取 namespace
         $ns = $request->getParsedBody()['namespace'] ?? '';
         $this->setState('uploadNamespace', is_string($ns) ? $ns : '');
+    }
+
+    /**
+     * 上传链路保护：编辑器按表单隔离回执，未启用的客户端沿用原 tmp_files。
+     * 标识只区分当前 Session 内的表单，不作为文件路径、存储命名空间或权限凭据。
+     */
+    public static function receiptKey(\Framework\Http\Interfaces\ServerRequestInterface $request): string
+    {
+        $body = $request->getParsedBody();
+        if (!is_array($body) || !array_key_exists('uploadScope', $body)) return 'tmp_files';
+        $scope = $body['uploadScope'];
+        if (!is_string($scope) || !preg_match('/^[a-f0-9]{32}$/D', $scope)) {
+            throw new \App\Exception\UploadClientException('Invalid upload scope', 1);
+        }
+        return 'tmp_files:' . $scope;
     }
 
     public function setNamespace(string $namespace): void
@@ -97,7 +113,7 @@ class UploadService
      * 初始化上传
      * 对应原 Controller::init
      */
-    public function init(array $user, string $filename, int $filesize, string $mime, string $filehash, int $preferredChunkSize, int $isAttachment = 0): array
+    public function init(array $user, string $filename, int $filesize, string $mime, string $filehash, int $preferredChunkSize, int $isAttachment = 0, bool $supportsDirect = false): array
     {
         // hook app_Services_Storage_UploadService_init_start.php
 
@@ -122,6 +138,9 @@ class UploadService
         if (strlen($filehash) === 64) {
             $fastData = $this->findHash($filehash);
             if (!empty($fastData)) {
+                if ((int)($fastData['data']['filesize'] ?? -1) !== $filesize) {
+                    throw new \App\Exception\UploadClientException('Upload size declaration mismatch', 1);
+                }
                 // [关键修复] 秒传也要写会话，否则发布时将丢失该附件
                 $this->saveToSession($filehash, $fastData['data'], $isAttachment);
                 return ['is_fast' => true, 'data' => $fastData];
@@ -158,11 +177,18 @@ class UploadService
             'created_at' => time(),
             'user_id' => (int)($user['id'] ?? 0),
             'session_id_hash' => $this->uploadSessionIdentity(),
+            'receipt_key' => $this->getState('receiptKey', 'tmp_files'),
         ];
 
         // hook app_Services_Storage_UploadService_init_after.php
 
-        $uploadId = $this->chunkStore->create($meta);
+        // 旧客户端和 Relay 仍依赖 uploadId。新客户端仅在单片范围内直传，避免扩大单次 POST。
+        if ($supportsDirect && $uploadMode === 'direct' && $totalChunks === 1) {
+            $uploadId = '';
+        } else {
+            $uploadId = $this->chunkStore->create($meta);
+            if ($supportsDirect) $uploadMode = 'chunk';
+        }
 
         // hook app_Services_Storage_UploadService_init_end.php
 
@@ -309,8 +335,7 @@ class UploadService
             }
             $this->saveToSession($declaredHash, $fastData['data'], $isAttachment);
             $chunkDir = $this->fs->chunkDir($uploadId);
-            if (!$this->localDisk->deleteDir($chunkDir)) throw new \RuntimeException('Cannot clean completed upload chunks');
-            $this->chunkStore->destroy($uploadId);
+            $this->finishChunks($uploadId, $chunkDir);
             return ['is_fast' => true, 'data' => $fastData];
         }
         $total = (int)($meta['total'] ?? 0);
@@ -427,9 +452,28 @@ class UploadService
             1,
             $isAttachment
         );
-        if (!$this->localDisk->deleteDir($chunkDir)) throw new \RuntimeException('Cannot clean completed upload chunks');
-        $this->chunkStore->destroy($uploadId);
+        $this->finishChunks($uploadId, $chunkDir);
         return $result;
+    }
+
+    /** 上传保护：Web 回执写入失败或外层事务回滚时，保留原分片供重试。 */
+    private function finishChunks(string $uploadId, string $chunkDir): void
+    {
+        $disk = $this->localDisk;
+        $store = $this->chunkStore;
+        $cleanup = static function () use ($disk, $store, $chunkDir, $uploadId): void {
+            if (!$disk->deleteDir($chunkDir)) throw new \RuntimeException('Cannot clean completed upload chunks');
+            $store->destroy($uploadId);
+        };
+        $session = $this->getState('session');
+        // Relay 自行消费内存回执，无需等待 Web 会话或解析数据库连接。
+        if ($session instanceof \Framework\Session\Session && $session->deferUntilSaved(function () use ($cleanup): void {
+            $db = $this->container->has(\Framework\Database\Interfaces\DatabaseInterface::class)
+                ? $this->container->get(\Framework\Database\Interfaces\DatabaseInterface::class) : null;
+            if ($db instanceof \Framework\Database\Driver\PdoDriver) $db->afterCommit($cleanup);
+            else $cleanup();
+        })) return;
+        $cleanup();
     }
 
     /**
@@ -463,12 +507,8 @@ class UploadService
 
         // hook app_Services_Storage_UploadService_direct_before.php
 
-        // 秒传检查
-        if (strlen($filehash) === 64 && ($fastData = $this->findHash($filehash))) {
-            $this->saveToSession($filehash, $fastData['data'], $isAttachment);
-            return ['is_fast' => true, 'data' => $fastData];
-        }
-
+        // init 已支持秒传。直传带有实际文件，先按流核对长度和完整摘要，再复用已有文件。
+        $actualSize = 0;
         // 获取 PSR-7 输入流并计算 Hash
         $srcStream = $file->getStream();
         $hashCtx = hash_init('sha256');
@@ -478,12 +518,20 @@ class UploadService
         while (!$srcStream->eof()) {
             $buf = $srcStream->read(8192);
             if ($buf === '') break;
+            $actualSize += strlen($buf);
             hash_update($hashCtx, $buf);
         }
         if ($srcStream->isSeekable()) $srcStream->rewind();
 
         $filehashRaw = hash_final($hashCtx, true);
         $filehashHex = bin2hex($filehashRaw);
+
+        if ($actualSize !== $filesize) {
+            throw new \App\Exception\UploadClientException('Upload size declaration mismatch', 1);
+        }
+        if (strlen($filehash) === 64 && !hash_equals($filehash, $filehashHex)) {
+            throw new \App\Exception\UploadClientException('Upload hash declaration mismatch', 1);
+        }
 
         // 查重
         $fastData = $this->findBbHash($filehashRaw, $filehashHex);
@@ -749,18 +797,19 @@ class UploadService
      */
     private function saveToSession(string $hash, array $data, int $isAttachment = 0): void
     {
-        $key = 'tmp_files';
+        $key = $this->getState('receiptKey', 'tmp_files');
         $session = $this->getState('session');
-        if ($session instanceof \Framework\Session\SessionInterface) {
-            $tmpFiles = $session->get($key, []);
-
-            // 确保数据中不含非 UTF-8 字符（如二进制 Hash），防止 PostgreSQL 写入报错
-            $data = $this->sanitizeMetadataForSession($data);
-
-            $data['is_attachment'] = $isAttachment;
-            $tmpFiles[$hash] = $data;
-            $session->set($key, $tmpFiles);
+        if (!$session instanceof \Framework\Session\SessionInterface) {
+            throw new \RuntimeException('Upload session unavailable');
         }
+        $tmpFiles = $session->get($key, []);
+
+        // 确保数据中不含非 UTF-8 字符（如二进制 Hash），防止 PostgreSQL 写入报错
+        $data = $this->sanitizeMetadataForSession($data);
+
+        $data['is_attachment'] = $isAttachment;
+        $tmpFiles[$hash] = $data;
+        $session->set($key, $tmpFiles);
     }
 
     /**
@@ -802,12 +851,48 @@ class UploadService
         return $data;
     }
 
+    /** 论坛表单的独立附件随表单提交。旧客户端只能认领正文明确引用的会话文件。 */
+    public static function pendingFiles(\Framework\Http\Interfaces\ServerRequestInterface $request, string $content, \Framework\Core\Container $container): array
+    {
+        $session = $request->getAttribute(\Framework\Session\SessionInterface::class);
+        if (!$session) return [];
+        $key = self::receiptKey($request);
+        $files = $session->get($key, []);
+        if (!is_array($files)) throw new \RuntimeException('Invalid temporary upload session');
+        if (!$files || $key !== 'tmp_files') return $files;
+
+        $urls = array_fill_keys($container->get(AttachmentService::class)->extractUrls($content), true);
+        return array_filter($files, static function ($file) use ($urls) {
+            return isset($file['url'], $urls[$file['url']]);
+        });
+    }
+
+    /** 只在业务成功后消费本次快照，保留同一哈希重新上传产生的新地址。 */
+    public static function consumeFiles(\Framework\Http\Interfaces\ServerRequestInterface $request, array $files): bool
+    {
+        if (!$files) return true;
+        $session = $request->getAttribute(\Framework\Session\SessionInterface::class);
+        if (!$session) return false;
+
+        $key = self::receiptKey($request);
+        $current = $session->get($key, []);
+        if (!is_array($current)) return false;
+        foreach ($files as $hash => $file) {
+            if (isset($current[$hash]['url'], $file['url']) && hash_equals((string)$current[$hash]['url'], (string)$file['url'])) {
+                unset($current[$hash]);
+            }
+        }
+        if ($current || $key === 'tmp_files') $session->set($key, $current);
+        else $session->delete($key);
+        return true;
+    }
+
     /** 仅从当前上传会话补回遗漏的文件，不按正文中的任意路径扫描服务器。 */
     public function sessionFileForUrl(string $url): array
     {
         $session = $this->getState('session');
         if (!$session instanceof \Framework\Session\SessionInterface) return [];
-        $files = $session->get('tmp_files', []);
+        $files = $session->get($this->getState('receiptKey', 'tmp_files'), []);
         if (!is_array($files)) throw new \RuntimeException('Invalid temporary upload session');
         foreach ($files as $file) {
             if (is_array($file) && isset($file['url']) && hash_equals((string)$file['url'], $url)) {
@@ -830,6 +915,7 @@ class UploadService
     {
         if (!isset($meta['user_id'], $meta['session_id_hash'])
             || (int)$meta['user_id'] !== (int)($user['id'] ?? 0)
+            || ($meta['receipt_key'] ?? 'tmp_files') !== $this->getState('receiptKey', 'tmp_files')
             || !hash_equals((string)$meta['session_id_hash'], $this->uploadSessionIdentity())) {
             throw new \App\Exception\UploadClientException('Upload session ownership mismatch', 1);
         }
@@ -840,7 +926,7 @@ class UploadService
      */
     public function deleteTempByHash(string $hash): bool
     {
-        $key = 'tmp_files';
+        $key = $this->getState('receiptKey', 'tmp_files');
         $session = $this->getState('session');
         if ($session instanceof \Framework\Session\SessionInterface) {
             $tmpFiles = $session->get($key, []);
@@ -855,7 +941,8 @@ class UploadService
                     }
                 }
                 unset($tmpFiles[$hash]);
-                $session->set($key, $tmpFiles);
+                if ($tmpFiles || $key === 'tmp_files') $session->set($key, $tmpFiles);
+                else $session->delete($key);
                 return true;
             }
         }
@@ -940,6 +1027,7 @@ class UploadService
                         'file' => [
                             'name' => isset($hit['orgfilename']) ? $hit['orgfilename'] : (isset($hit['filename']) ? $hit['filename'] : basename($hit['path'])),
                             'size' => isset($hit['filesize']) ? (int)$hit['filesize'] : 0,
+                            'sizeLabel' => \Framework\Utils\FormatHelper::humanSize((int)($hit['filesize'] ?? 0)),
                             'url'  => isset($hit['url']) ? $hit['url'] : '',
                             'mime' => isset($hit['mime']) ? $hit['mime'] : 'application/octet-stream',
                             'hash' => $filehash,

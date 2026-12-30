@@ -28,7 +28,7 @@
 				</label>
 				<input type="text" name="<?php echo $view->get('site.sitename.name');?>"
 					id="<?php echo $view->get('site.sitename.name');?>"
-					class="w-full px-4 py-3.5 rounded-xl border border-gray-200 dark:border-gray-700 bg-white/50 dark:bg-slate-800/50 focus:outline-none focus:ring-2 focus:ring-blue-500 transition-all font-bold text-gray-900 dark:text-white"
+					class="w-full px-4 py-3.5 rounded-xl border border-gray-200 dark:border-gray-700 bg-white/50 dark:bg-slate-800/50 focus:outline-hidden focus:ring-2 focus:ring-blue-500 transition-all font-bold text-gray-900 dark:text-white"
 					value="<?php echo $view->e('site.sitename.value');?>"
 					placeholder="<?php echo $view->get('language.website_name');?>">
 			</div>
@@ -42,7 +42,7 @@
 				</label>
 				<input type="text" name="<?php echo $view->get('site.domain.name');?>"
 					id="<?php echo $view->get('site.domain.name');?>"
-					class="w-full px-4 py-3.5 rounded-xl border border-gray-200 dark:border-gray-700 bg-white/50 dark:bg-slate-800/50 focus:outline-none focus:ring-2 focus:ring-blue-500 transition-all font-mono text-sm text-gray-900 dark:text-white"
+					class="w-full px-4 py-3.5 rounded-xl border border-gray-200 dark:border-gray-700 bg-white/50 dark:bg-slate-800/50 focus:outline-hidden focus:ring-2 focus:ring-blue-500 transition-all font-mono text-sm text-gray-900 dark:text-white"
 					value="<?php echo $view->e('site.domain.value');?>" placeholder="https://www.example.com">
 			</div>
 			<?php } ?>
@@ -57,7 +57,7 @@
 						<?php echo $view->get('language.external_link_whitelist');?>
 					</label>
 					<textarea name="external_link_whitelist" rows="3"
-						class="w-full px-4 py-3.5 rounded-xl border border-gray-200 dark:border-gray-700 bg-white/50 dark:bg-slate-800/50 focus:outline-none focus:ring-2 focus:ring-blue-500 transition-all font-mono text-sm text-gray-900 dark:text-white resize-none"
+						class="w-full px-4 py-3.5 rounded-xl border border-gray-200 dark:border-gray-700 bg-white/50 dark:bg-slate-800/50 focus:outline-hidden focus:ring-2 focus:ring-blue-500 transition-all font-mono text-sm text-gray-900 dark:text-white resize-none"
 						placeholder="example.com, partner.com, cdn.example.com"><?php echo $view->e('external_link_whitelist');?></textarea>
 					<p class="text-[10px] text-gray-500 font-medium">
 						<?php echo $view->get('language.external_link_whitelist_tip');?>
@@ -108,7 +108,7 @@
 				</label>
 				<textarea name="<?php echo $view->get('site_brief.sitebrief.name');?>"
 					id="<?php echo $view->get('site_brief.sitebrief.name');?>" rows="4"
-					class="w-full px-4 py-3.5 rounded-xl border border-gray-200 dark:border-gray-700 bg-white/50 dark:bg-slate-800/50 focus:outline-none focus:ring-2 focus:ring-blue-500 transition-all text-sm text-gray-900 dark:text-white resize-none"
+					class="w-full px-4 py-3.5 rounded-xl border border-gray-200 dark:border-gray-700 bg-white/50 dark:bg-slate-800/50 focus:outline-hidden focus:ring-2 focus:ring-blue-500 transition-all text-sm text-gray-900 dark:text-white resize-none"
 					placeholder="<?php echo $view->get('language.sitebrief_tip');?>"><?php echo $view->get('site_brief.sitebrief.value');?></textarea>
 			</div>
 			<?php } ?>
@@ -154,7 +154,7 @@
 							value="<?php echo $item['value']; ?>" class="sr-only peer post-input"
 							<?php if ($item['value']) {echo 'checked';} ?>>
 						<div
-							class="w-11 h-6 bg-gray-200 peer-focus:outline-none rounded-full peer dark:bg-gray-700 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-blue-500">
+							class="w-11 h-6 bg-gray-200 peer-focus:outline-hidden rounded-full peer dark:bg-gray-700 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-blue-500">
 						</div>
 					</label>
 				</div>
@@ -173,7 +173,7 @@
 						<?php echo $timezone['label']; ?>
 					</label>
 					<select name="<?php echo $timezone['name']; ?>" id="<?php echo $timezone['name']; ?>"
-						class="w-full px-4 py-3.5 rounded-xl border border-gray-200 dark:border-gray-700 bg-white/50 dark:bg-slate-800/50 focus:outline-none focus:ring-2 focus:ring-blue-500 transition-all text-sm font-medium text-gray-900 dark:text-white appearance-none cursor-pointer">
+						class="w-full px-4 py-3.5 rounded-xl border border-gray-200 dark:border-gray-700 bg-white/50 dark:bg-slate-800/50 focus:outline-hidden focus:ring-2 focus:ring-blue-500 transition-all text-sm font-medium text-gray-900 dark:text-white appearance-none cursor-pointer">
 						<?php foreach($timezone['data'] as $key => $item) { ?>
 						<option value="<?php echo $key; ?>"
 							<?php if ($timezone['selected'] === $key){echo 'selected="selected"';} ?>>
@@ -191,7 +191,7 @@
 						<?php echo $language_select['label']; ?>
 					</label>
 					<select name="<?php echo $language_select['name']; ?>" id="<?php echo $language_select['name']; ?>"
-						class="w-full px-4 py-3.5 rounded-xl border border-gray-200 dark:border-gray-700 bg-white/50 dark:bg-slate-800/50 focus:outline-none focus:ring-2 focus:ring-blue-500 transition-all text-sm font-medium text-gray-900 dark:text-white appearance-none cursor-pointer">
+						class="w-full px-4 py-3.5 rounded-xl border border-gray-200 dark:border-gray-700 bg-white/50 dark:bg-slate-800/50 focus:outline-hidden focus:ring-2 focus:ring-blue-500 transition-all text-sm font-medium text-gray-900 dark:text-white appearance-none cursor-pointer">
 						<?php foreach($language_select['data'] as $key => $item) { ?>
 						<option value="<?php echo $item['value']; ?>"
 							<?php if ($item['selected']){echo 'selected="selected"';} ?>>

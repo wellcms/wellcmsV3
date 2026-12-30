@@ -174,7 +174,7 @@ async openAvatarCropper(file, options = {}) {
                           </div>
                           <div class="flex justify-between items-center bg-blue-50 dark:bg-blue-900/20 p-3 rounded-xl border border-blue-100 dark:border-blue-900/30">
                               <span class="text-xs text-blue-600 dark:text-blue-400 font-medium">Preview</span>
-                              <div class="w-10 h-10 ${maskClass} overflow-hidden border-2 border-white shadow-sm">
+                              <div class="w-10 h-10 ${maskClass} overflow-hidden border-2 border-white shadow-xs">
                                   <canvas id="cropper-preview" class="w-full h-full"></canvas>
                               </div>
                           </div>

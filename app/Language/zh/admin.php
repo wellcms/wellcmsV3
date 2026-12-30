@@ -674,6 +674,16 @@ return array(
     'external_link_whitelist_tip' => '逗号分隔的域名白名单，白名单内的域名不触发外链确认提示',
 
     // Partition Management
+    'partition_restore_preview' => '预览缺失策略',
+    'partition_restore_apply' => '确认补登记',
+    'partition_maintenance_notice' => '缓存中没有最近 24 小时的维护记录，清缓存也会出现此提示。普通访问不会自动维护分区。请检查调度任务，或在核对保留策略后定时执行 php bin/partition。',
+    'partition_restore_notice' => '仅列出能从已安装插件或旧缓存恢复、且通过结构核验的表。补登记不会修改分区。请核对保留期，0 表示永久保留，正数会在后续维护时清理过期分区。',
+    'partition_skip_missing' => '缺少原始策略',
+    'partition_skip_layout' => '分区列或子分区不符',
+    'partition_skip_incomplete' => '边界读取不完整',
+    'partition_skip_bounds' => '分区名与时间上界无法核对，当前时区',
+    'partition_skip_period' => '实际周期与声明不符',
+    'partition_restore_failed' => '请检查分区结构、插件策略和后台日志，重新预览后再试。',
     'partition_management' => '分区管理',
     'registered_tables' => '已注册分区表',
     'execute_maintenance' => '执行维护',

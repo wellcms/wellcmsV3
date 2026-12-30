@@ -28,7 +28,7 @@
                     </label>
                     <div class="relative">
                         <input type="text" name="email" id="email"
-                            class="w-full px-4 py-3 rounded-xl border border-gray-200 dark:border-gray-700 bg-white/50 dark:bg-slate-800/50 focus:outline-none focus:ring-2 focus:ring-blue-500 transition-all"
+                            class="w-full px-4 py-3 rounded-xl border border-gray-200 dark:border-gray-700 bg-white/50 dark:bg-slate-800/50 focus:outline-hidden focus:ring-2 focus:ring-blue-500 transition-all"
                             placeholder="you@example.com" required>
                     </div>
                 </div>
@@ -39,7 +39,7 @@
                     </label>
                     <div class="relative flex items-center">
                         <input type="text" name="code" id="code"
-                            class="w-full px-4 py-3 rounded-xl border border-gray-200 dark:border-gray-700 bg-white/50 dark:bg-slate-800/50 focus:outline-none focus:ring-2 focus:ring-blue-500 transition-all"
+                            class="w-full px-4 py-3 rounded-xl border border-gray-200 dark:border-gray-700 bg-white/50 dark:bg-slate-800/50 focus:outline-hidden focus:ring-2 focus:ring-blue-500 transition-all"
                             placeholder="<?php echo $view->get('language.verification_code');?>" required>
                         <div class="absolute right-3 flex items-center bg-transparent">
                             <a id="send-code" href="<?php echo $view->e('verify_code_link'); ?>"
@@ -64,7 +64,7 @@
                         <?php echo $view->get('signIn_input');?>
                     </label>
                     <input type="text" name="username" id="username"
-                        class="w-full px-4 py-3 rounded-xl border border-gray-200 dark:border-gray-700 bg-white/50 dark:bg-slate-800/50 focus:outline-none focus:ring-2 focus:ring-blue-500 transition-all"
+                        class="w-full px-4 py-3 rounded-xl border border-gray-200 dark:border-gray-700 bg-white/50 dark:bg-slate-800/50 focus:outline-hidden focus:ring-2 focus:ring-blue-500 transition-all"
                         placeholder="<?php echo $view->get('signIn_input');?>" required>
                 </div>
 
@@ -73,7 +73,7 @@
                         <?php echo $view->get('language.password');?>
                     </label>
                     <input type="password" name="password" id="password"
-                        class="w-full px-4 py-3 rounded-xl border border-gray-200 dark:border-gray-700 bg-white/50 dark:bg-slate-800/50 focus:outline-none focus:ring-2 focus:ring-blue-500 transition-all"
+                        class="w-full px-4 py-3 rounded-xl border border-gray-200 dark:border-gray-700 bg-white/50 dark:bg-slate-800/50 focus:outline-hidden focus:ring-2 focus:ring-blue-500 transition-all"
                         placeholder="••••••••" required>
                 </div>
                 <?php } ?>
@@ -123,25 +123,25 @@
             </div>
             <div class="flex flex-wrap gap-3">
                 <button
-                    class="flex-1 min-w-[42%] py-2 flex items-center justify-center gap-2 border border-gray-200 dark:border-slate-700 rounded-md shadow hover:bg-gray-50 dark:hover:bg-slate-800 transition text-gray-700 dark:text-gray-100 font-medium text-sm">
+                    class="flex-1 min-w-[42%] py-2 flex items-center justify-center gap-2 border border-gray-200 dark:border-slate-700 rounded-md shadow-sm hover:bg-gray-50 dark:hover:bg-slate-800 transition text-gray-700 dark:text-gray-100 font-medium text-sm">
                     <img src="https://cdn.jsdelivr.net/gh/devicons/devicon/icons/google/google-original.svg"
                         alt="Google" class="w-5 h-5" />
                     Google
                 </button>
                 <button
-                    class="flex-1 min-w-[42%] py-2 flex items-center justify-center gap-2 border border-gray-200 dark:border-slate-700 rounded-md shadow hover:bg-gray-50 dark:hover:bg-slate-800 transition text-gray-700 dark:text-gray-100 font-medium text-sm">
+                    class="flex-1 min-w-[42%] py-2 flex items-center justify-center gap-2 border border-gray-200 dark:border-slate-700 rounded-md shadow-sm hover:bg-gray-50 dark:hover:bg-slate-800 transition text-gray-700 dark:text-gray-100 font-medium text-sm">
                     <img src="https://cdn.jsdelivr.net/gh/devicons/devicon/icons/github/github-original.svg"
                         alt="GitHub" class="w-5 h-5" />
                     GitHub
                 </button>
                 <button
-                    class="flex-1 min-w-[42%] py-2 flex items-center justify-center gap-2 border border-gray-200 dark:border-slate-700 rounded-md shadow hover:bg-gray-50 dark:hover:bg-slate-800 transition text-gray-700 dark:text-gray-100 font-medium text-sm">
+                    class="flex-1 min-w-[42%] py-2 flex items-center justify-center gap-2 border border-gray-200 dark:border-slate-700 rounded-md shadow-sm hover:bg-gray-50 dark:hover:bg-slate-800 transition text-gray-700 dark:text-gray-100 font-medium text-sm">
                     <img src="https://cdn.jsdelivr.net/gh/devicons/devicon/icons/apple/apple-original.svg" alt="Apple"
                         class="w-5 h-5" />
                     Apple
                 </button>
                 <button
-                    class="flex-1 min-w-[42%] py-2 flex items-center justify-center gap-2 border border-gray-200 dark:border-slate-700 rounded-md shadow hover:bg-gray-50 dark:hover:bg-slate-800 transition text-gray-700 dark:text-gray-100 font-medium text-sm">
+                    class="flex-1 min-w-[42%] py-2 flex items-center justify-center gap-2 border border-gray-200 dark:border-slate-700 rounded-md shadow-sm hover:bg-gray-50 dark:hover:bg-slate-800 transition text-gray-700 dark:text-gray-100 font-medium text-sm">
                     <img src="https://cdn.jsdelivr.net/gh/devicons/devicon/icons/facebook/facebook-original.svg"
                         alt="Facebook" class="w-5 h-5" />
                     Facebook

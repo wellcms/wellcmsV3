@@ -6,7 +6,7 @@
 <div class="flex flex-col sm:flex-row justify-between items-center mb-6 gap-4 w-full max-w-7xl mx-auto">
 	<div class="flex flex-nowrap items-center space-x-2 w-full sm:w-auto">
 		<select name="searchType" id="searchType" value="<?php echo $view->e('search.searchType'); ?>"
-			class="w-1/4 sm:w-40 border border-gray-200 dark:border-gray-700 rounded-xl bg-white/50 dark:bg-slate-800/50 text-sm text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-blue-500 py-2 px-3 outline-none whitespace-nowrap">
+			class="w-1/4 sm:w-40 border border-gray-200 dark:border-gray-700 rounded-xl bg-white/50 dark:bg-slate-800/50 text-sm text-gray-900 dark:text-gray-100 focus:outline-hidden focus:ring-2 focus:ring-blue-500 py-2 px-3 outline-hidden whitespace-nowrap">
 			<?php foreach ($view->get('search.types', []) as $k => $v) { ?>
 			<option value="<?php echo $k; ?>" <?php echo $k === $view->get('search.searchType') ? 'selected' : ''; ?>>
 				<?php echo $v; ?></option>
@@ -17,7 +17,7 @@
 			<input type="text" name="search" id="searchInput"
 				placeholder="<?php echo $view->get('language.please_enter_keywords'); ?>"
 				value="<?php echo $view->e('search.keywords'); ?>"
-				class="w-full pl-10 pr-4 py-2 rounded-xl border border-gray-200 dark:border-gray-700 bg-white/50 dark:bg-slate-800/50 focus:outline-none focus:ring-2 focus:ring-blue-500 text-sm">
+				class="w-full pl-10 pr-4 py-2 rounded-xl border border-gray-200 dark:border-gray-700 bg-white/50 dark:bg-slate-800/50 focus:outline-hidden focus:ring-2 focus:ring-blue-500 text-sm">
 			<svg class="w-5 h-5 text-gray-400 absolute left-3 top-2.5" fill="none" stroke="currentColor"
 				viewBox="0 0 24 24">
 				<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
@@ -79,7 +79,7 @@
 					<td class="px-6 py-4">
 						<div class="flex items-center">
 							<div class="relative">
-								<img class="h-10 w-10 rounded-full border-2 border-white dark:border-slate-700 shadow-sm"
+								<img class="h-10 w-10 rounded-full border-2 border-white dark:border-slate-700 shadow-xs"
 									src="<?php echo $item['avatar_url'];?>" alt="">
 							</div>
 							<div class="ml-3">

@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<!--
+    演示文件：文章分类页（对应 plugins/well_article/views/htm/article_category.htm）
+    功能：分类导航 / 分类标题与描述 / 置顶文章 / 卡片列表 / 游标分页 / 右侧栏
+    纯静态演示稿，Idea Box 玩乐编辑风
+-->
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <title>开发笔记 - 文章 - WellCMS 演示</title>
+    <link rel="stylesheet" href="../assets/css/dux.css">
+    <link rel="stylesheet" href="../assets/css/style.css">
+</head>
+<body class="flex flex-col min-h-screen bg-stone-50 dark:bg-slate-950 text-stone-900 dark:text-gray-200 font-sans">
+
+    <header class="sticky top-0 z-50 bg-stone-50/90 dark:bg-slate-900/90 backdrop-blur-md border-b border-stone-200 dark:border-slate-800">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex items-center justify-between h-16">
+                <a href="index.htm" class="flex items-center gap-2 shrink-0">
+                    <div class="w-8 h-8 rounded-lg bg-rose-500 flex items-center justify-center text-white font-black text-sm shadow-md shadow-rose-500/30">W</div>
+                    <span class="text-xl font-black tracking-tight">WellCMS <span class="text-rose-500">3.0</span></span>
+                </a>
+                <nav class="hidden md:flex items-center gap-6 text-sm font-bold text-stone-500 dark:text-gray-400">
+                    <a href="index.htm" class="hover:text-rose-500 transition-colors">首页</a>
+                    <a href="article_index.htm" class="text-stone-900 dark:text-white border-b-2 border-rose-500 pb-0.5">文章</a>
+                    <a href="forum_index.htm" class="hover:text-rose-500 transition-colors">论坛</a>
+                    <a href="forum_collection_list.htm" class="hover:text-rose-500 transition-colors">合集</a>
+                </nav>
+                <div class="flex items-center gap-2">
+                    <button onclick="wellcms.toggleDarkMode()" class="p-2 rounded-lg hover:bg-stone-200 dark:hover:bg-white/10 transition-colors" title="切换深浅色"><span class="dark:hidden">🌙</span><span class="hidden dark:inline">☀️</span></button>
+                    <a href="my_home.htm" title="个人中心"><span class="w-9 h-9 rounded-xl bg-linear-to-br from-rose-400 to-amber-500 flex items-center justify-center text-white text-sm font-black shadow-sm">林</span></a>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <main class="flex-1 mx-auto w-full max-w-7xl px-4 py-6 md:px-8" id="main-content">
+
+        <!-- 分类导航 -->
+        <nav class="mb-6 flex flex-wrap gap-2" aria-label="文章分类">
+            <a class="inline-flex items-center justify-center rounded-full border px-4 py-2 text-sm font-bold transition border-stone-200 bg-white text-stone-600 hover:border-stone-400 dark:border-slate-700 dark:bg-slate-900 dark:text-gray-300" href="article_index.htm">全部</a>
+            <a class="inline-flex items-center justify-center rounded-full border px-4 py-2 text-sm font-black transition border-blue-600 bg-blue-600 text-white" href="article_category.htm" aria-current="page">开发笔记</a>
+            <a class="inline-flex items-center justify-center rounded-full border px-4 py-2 text-sm font-bold transition border-stone-200 bg-white text-stone-600 hover:border-violet-500 hover:text-violet-600 dark:border-slate-700 dark:bg-slate-900 dark:text-gray-300" href="article_category.htm">产品设计</a>
+            <a class="inline-flex items-center justify-center rounded-full border px-4 py-2 text-sm font-bold transition border-stone-200 bg-white text-stone-600 hover:border-emerald-500 hover:text-emerald-600 dark:border-slate-700 dark:bg-slate-900 dark:text-gray-300" href="article_category.htm">运维实战</a>
+            <a class="inline-flex items-center justify-center rounded-full border px-4 py-2 text-sm font-bold transition border-stone-200 bg-white text-stone-600 hover:border-amber-500 hover:text-amber-600 dark:border-slate-700 dark:bg-slate-900 dark:text-gray-300" href="article_category.htm">官方公告</a>
+        </nav>
+
+        <!-- 分类头 -->
+        <header class="mb-6">
+            <h1 class="text-3xl font-black tracking-tight">开发笔记</h1>
+            <p class="mt-2 text-sm leading-6 text-stone-500 dark:text-gray-400 font-medium">框架原理、插件开发、性能优化的深度长文。共 46 篇文章。</p>
+        </header>
+
+        <div class="grid grid-cols-1 gap-8 lg:grid-cols-3">
+            <div class="lg:col-span-2">
+
+                <!-- 置顶文章（pinnedItems） -->
+                <section class="mb-2" aria-label="置顶">
+                    <article class="mb-4 rounded-2xl border border-amber-300 bg-amber-50 dark:border-amber-500/30 dark:bg-amber-500/10 p-6 shadow-xs transition-shadow hover:shadow-md">
+                        <span class="inline-flex items-center gap-1 rounded-full border border-amber-300 bg-white px-2 py-1 text-xs font-black text-amber-700 dark:border-amber-500/40 dark:bg-amber-500/20 dark:text-amber-400">📌 置顶</span>
+                        <h2 class="mt-2 text-lg font-black">
+                            <a class="transition hover:text-amber-700 dark:hover:text-amber-400" href="article_detail.htm">开发笔记投稿指南：格式、配图与审核标准</a>
+                        </h2>
+                    </article>
+                </section>
+
+                <!-- 文章卡片列表 -->
+                <section aria-label="文章列表">
+                    <article class="rounded-2xl border border-stone-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs hover:shadow-md transition-shadow mb-6 p-6" itemscope itemtype="https://schema.org/Article">
+                        <div class="flex flex-wrap items-center gap-2 text-xs text-stone-400 font-bold">
+                            <a class="inline-flex items-center gap-1 rounded-full border border-stone-200 bg-stone-50 px-2 py-1 text-stone-600 dark:border-slate-700 dark:bg-slate-800 dark:text-gray-300" href="article_category.htm" itemprop="articleSection">开发笔记</a>
+                            <span class="inline-flex items-center gap-1 rounded-full border border-blue-200 bg-blue-50 px-2 py-1 text-blue-700 dark:border-blue-500/40 dark:bg-blue-500/10 dark:text-blue-400">推荐</span>
+                            <time datetime="2026-09-12T10:30:00+08:00" itemprop="datePublished">2026-09-12</time>
+                        </div>
+                        <h2 class="mt-2 text-lg font-black leading-6" itemprop="headline">
+                            <a class="transition hover:text-blue-600" href="article_detail.htm">模板编译与物理压平详解：插件碎片如何烧录进主模板</a>
+                        </h2>
+                        <p class="mt-2 text-sm leading-6 text-stone-500 dark:text-gray-400" itemprop="abstract">从 Compile 的工作机制讲起，解释 3.0 如何在编译期完成碎片聚合、语言包合并与资产清单生成。</p>
+                        <ul class="mt-2 flex flex-wrap gap-2">
+                            <li><a class="text-xs font-bold text-blue-600 transition hover:text-blue-700" href="article_tag_detail.htm">#模板引擎</a></li>
+                            <li><a class="text-xs font-bold text-blue-600 transition hover:text-blue-700" href="article_tag_detail.htm">#性能优化</a></li>
+                        </ul>
+                        <div class="mt-4 flex flex-wrap items-center justify-between gap-2 text-xs text-stone-400 font-bold">
+                            <p class="flex items-center gap-2"><span class="h-6 w-6 rounded-lg bg-blue-600 flex items-center justify-center text-white text-[10px] font-black">顾</span><a class="transition hover:text-blue-600" href="article_author.htm">顾云帆</a></p>
+                            <p class="inline-flex items-center gap-3">
+                                <span class="inline-flex items-center gap-1"><svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>1.2k</span>
+                                <a class="inline-flex items-center gap-1 transition hover:text-blue-600" href="article_detail.htm#comments"><svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z"/></svg>46</a>
+                                <span class="inline-flex items-center gap-1"><svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z"/></svg>238</span>
+                            </p>
+                        </div>
+                    </article>
+
+                    <article class="rounded-2xl border border-stone-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs hover:shadow-md transition-shadow mb-6 overflow-hidden p-6" itemscope itemtype="https://schema.org/Article">
+                        <div class="flex gap-4">
+                            <a class="group hidden w-40 shrink-0 overflow-hidden rounded-xl sm:block" href="article_detail.htm">
+                                <div class="h-24 w-40 bg-emerald-500 flex items-center justify-center text-white font-black transition-transform duration-200 group-hover:scale-105">钩子</div>
+                            </a>
+                            <div class="min-w-0 flex-1">
+                                <div class="flex flex-wrap items-center gap-2 text-xs text-stone-400 font-bold">
+                                    <a class="inline-flex items-center gap-1 rounded-full border border-stone-200 bg-stone-50 px-2 py-1 text-stone-600 dark:border-slate-700 dark:bg-slate-800 dark:text-gray-300" href="article_category.htm">开发笔记</a>
+                                    <time datetime="2026-09-10T15:20:00+08:00">2026-09-10</time>
+                                </div>
+                                <h2 class="mt-2 text-lg font-black leading-6">
+                                    <a class="transition hover:text-blue-600" href="article_detail.htm">钩子系统：从入门到精通（附 20 个常用钩子清单）</a>
+                                </h2>
+                                <p class="mt-2 text-sm leading-6 text-stone-500 dark:text-gray-400">钩子的命名规则、Rank 竞争、自 hook 禁令，一篇讲透。</p>
+                                <div class="mt-4 flex flex-wrap items-center justify-between gap-2 text-xs text-stone-400 font-bold">
+                                    <p class="flex items-center gap-2"><span class="h-6 w-6 rounded-lg bg-emerald-500 flex items-center justify-center text-white text-[10px] font-black">林</span><a class="transition hover:text-blue-600" href="article_author.htm">林晓雨</a></p>
+                                    <p class="inline-flex items-center gap-3">
+                                        <span class="inline-flex items-center gap-1"><svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>940</span>
+                                        <span class="inline-flex items-center gap-1"><svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z"/></svg>28</span>
+                                        <span class="inline-flex items-center gap-1"><svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z"/></svg>186</span>
+                                    </p>
+                                </div>
+                            </div>
+                        </div>
+                    </article>
+                </section>
+
+                <!-- 游标分页 -->
+                <nav class="mt-6 flex items-center justify-between gap-3" aria-label="分页">
+                    <span></span>
+                    <span>
+                        <a class="inline-flex items-center justify-center gap-1 rounded-xl border border-stone-200 bg-white px-4 py-2 text-sm font-bold text-stone-600 transition hover:border-stone-900 hover:text-stone-900 dark:border-slate-700 dark:bg-slate-900 dark:text-gray-300" rel="next" href="#">下一页 <span aria-hidden="true">→</span></a>
+                    </span>
+                </nav>
+            </div>
+
+            <!-- 右侧栏（同 article_sidebar.inc.htm 功能） -->
+            <aside class="space-y-6">
+                <section class="rounded-2xl border border-stone-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs p-5">
+                    <h2 class="text-sm font-black uppercase tracking-wide flex items-center gap-2"><span class="w-2 h-2 rounded-full bg-rose-500"></span>公告</h2>
+                    <ul class="mt-3 space-y-3">
+                        <li><a class="block text-sm font-bold text-stone-700 dark:text-gray-200 transition hover:text-rose-500" href="article_detail.htm">国庆节期间审核时效调整通知</a><p class="mt-1 text-xs text-stone-400">2026-09-15</p></li>
+                        <li><a class="block text-sm font-bold text-stone-700 dark:text-gray-200 transition hover:text-rose-500" href="article_detail.htm">社区内容规范 v3 更新说明</a><p class="mt-1 text-xs text-stone-400">2026-09-01</p></li>
+                    </ul>
+                </section>
+                <section class="rounded-2xl border border-stone-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs p-5">
+                    <h2 class="text-sm font-black uppercase tracking-wide flex items-center gap-2"><span class="w-2 h-2 rounded-full bg-blue-600"></span><a class="transition hover:text-blue-600" href="article_flash.htm">快讯</a></h2>
+                    <ul class="mt-3 space-y-2">
+                        <li><a class="block truncate text-sm text-stone-600 dark:text-gray-300 transition hover:text-blue-600" href="article_detail.htm">Swoole 协程调度器进入公测</a></li>
+                        <li><a class="block truncate text-sm text-stone-600 dark:text-gray-300 transition hover:text-blue-600" href="article_detail.htm">插件市场新增 12 款官方插件</a></li>
+                    </ul>
+                </section>
+                <section class="rounded-2xl border border-stone-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs p-5">
+                    <h2 class="text-sm font-black uppercase tracking-wide flex items-center gap-2"><span class="w-2 h-2 rounded-full bg-amber-500"></span><a class="transition hover:text-amber-600" href="article_tags.htm">热门标签</a></h2>
+                    <ul class="mt-3 flex flex-wrap gap-2">
+                        <li><a class="inline-flex items-center rounded-full border border-stone-200 bg-stone-50 px-3 py-1 text-xs font-bold text-stone-600 transition hover:border-amber-400 hover:text-amber-600 dark:border-slate-700 dark:bg-slate-800 dark:text-gray-300" href="article_tag_detail.htm">性能优化</a></li>
+                        <li><a class="inline-flex items-center rounded-full border border-stone-200 bg-stone-50 px-3 py-1 text-xs font-bold text-stone-600 transition hover:border-amber-400 hover:text-amber-600 dark:border-slate-700 dark:bg-slate-800 dark:text-gray-300" href="article_tag_detail.htm">插件</a></li>
+                        <li><a class="inline-flex items-center rounded-full border border-stone-200 bg-stone-50 px-3 py-1 text-xs font-bold text-stone-600 transition hover:border-amber-400 hover:text-amber-600 dark:border-slate-700 dark:bg-slate-800 dark:text-gray-300" href="article_tag_detail.htm">模板</a></li>
+                    </ul>
+                </section>
+                <section class="rounded-2xl border border-stone-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs p-5">
+                    <h2 class="text-sm font-black uppercase tracking-wide flex items-center gap-2"><span class="w-2 h-2 rounded-full bg-stone-400"></span>最新评论</h2>
+                    <ul class="mt-3 space-y-3">
+                        <li>
+                            <p class="text-sm leading-6 text-stone-600 dark:text-gray-300">「分区那篇太及时了，正好在迁 800 万行的表。」</p>
+                            <a class="mt-1 block truncate text-xs font-bold text-blue-600 transition hover:text-blue-700" href="article_detail.htm">分区表在千万级数据下的实践</a>
+                            <p class="mt-1 text-xs text-stone-400">10 分钟前</p>
+                        </li>
+                    </ul>
+                </section>
+                <section class="rounded-2xl border border-amber-200 dark:border-amber-500/30 bg-amber-50 dark:bg-amber-500/10 shadow-xs p-5">
+                    <h2 class="text-sm font-black uppercase tracking-wide flex items-center gap-2 text-amber-700 dark:text-amber-400"><span class="w-2 h-2 rounded-full bg-amber-500"></span>置顶</h2>
+                    <ul class="mt-3 space-y-2">
+                        <li><a class="block truncate text-sm font-bold text-stone-700 dark:text-gray-200 transition hover:text-amber-600" href="article_detail.htm">新人必读：社区发帖规范</a></li>
+                    </ul>
+                </section>
+            </aside>
+        </div>
+    </main>
+
+    <footer class="border-t border-stone-200 dark:border-slate-800 bg-white/60 dark:bg-slate-950">
+        <div class="max-w-7xl mx-auto px-4 py-4 flex flex-col sm:flex-row justify-between items-center gap-2 text-xs text-stone-400">
+            <span>© 2026 <a href="http://www.wellcms.com/" target="_blank" class="font-bold hover:text-rose-500">WellCMS</a> 演示站 · 页面为 UI 演示稿，数据均为演示数据</span>
+            <span>Processed: <b>0.0231</b>, SQL: <b>18</b></span>
+        </div>
+    </footer>
+    <script src="../assets/js/main.js"></script>
+</body>
+</html>

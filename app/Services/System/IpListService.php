@@ -7,6 +7,7 @@ declare(strict_types=1);
 
 namespace App\Services\System;
 
+use Framework\Utils\IpHelper;
 use Framework\Utils\Validator;
 use Framework\Exception\BusinessException;
 use Framework\Exception\Infra\DatabaseException;
@@ -60,7 +61,7 @@ class IpListService
      */
     public function captureContext(\Framework\Http\Interfaces\ServerRequestInterface $request): void
     {
-        $this->setState('capturedIp', \Framework\Utils\IpHelper::ip($request->getServerParams()));
+        $this->setState('capturedIp', IpHelper::ip($request->getServerParams()));
         $user = $request->getAttribute('user');
         if ($user) {
             $this->setState('capturedUid', (int)($user['id'] ?? 0));
@@ -73,10 +74,7 @@ class IpListService
 
         if (empty($data['ip'])) return 0;
 
-        if (isset($data['ip'])) {
-            list($ip, $ip2bin) = \Framework\Utils\IpHelper::normalizeIp($data['ip'] ?? '');
-            $data['ip'] = $ip2bin;
-        }
+        [$ip, $data['ip']] = $this->normalizeListIp($data['ip']);
 
         // 针对 IP 级别加锁，防止并发下的“读-判-写”冲突 (Check-and-Insert)
         $lockKey = 'lock:ip_list:insert:' . $ip;
@@ -85,7 +83,7 @@ class IpListService
 
         try {
             // 锁内二次检查，防止数据库 Duplicate Entry 报错
-            $exists = $this->getModel()->read(['ip' => $ip2bin]);
+            $exists = $this->getModel()->read(['ip' => $data['ip']]);
             if (!empty($exists)) {
                 return (int)$exists['id'];
             }
@@ -93,10 +91,7 @@ class IpListService
             $result = $this->getModel()->insert($data);
             if (!$result) throw new DatabaseException('IpListService -> insert(): data writing failed');
 
-            if (!empty($this->cacheConfig['stores'])) {
-                $this->cache->delete('readByIp:' . $ip);
-                !empty($data['user_id']) && $this->cache->delete('readByUserId:' . $data['user_id']);
-            }
+            $this->invalidateLookups([$ip], [(int)($data['user_id'] ?? 0)]);
 
             return $result;
         } finally {
@@ -130,37 +125,51 @@ class IpListService
         $token = $this->cache->lock($lockKey, 5) ?? null;
         if (!$token) return 0;
 
-        if (isset($update['ip'])) {
-            list($ip, $ip2bin) = \Framework\Utils\IpHelper::normalizeIp($update['ip'] ?? '');
-            $update['ip'] = $ip2bin;
-        }
-
         try {
-            // 先读取旧数据用于缓存清除
-            $oldData = $this->getModel()->read(['id' => $id]);
+            $oldData = $this->getModel()->read(['id' => $id], [], ['ip', 'user_id']);
             if (empty($oldData)) return 0;
+
+            $ips = [IpHelper::bin2ip($oldData['ip'], true)];
+            $userIds = [(int)$oldData['user_id']];
+            if (isset($update['ip'])) {
+                [$ips[], $update['ip']] = $this->normalizeListIp($update['ip']);
+            }
+            if (isset($update['user_id'])) $userIds[] = (int)$update['user_id'];
 
             $result = $this->getModel()->update(['id' => $id], $update);
             if ($result === 0) throw new BusinessException('IpListService -> update(): update failed');
 
-            if (!empty($this->cacheConfig['stores'])) {
-                // 清除旧数据的缓存键
-                $this->cache->delete('readByIp:' . $oldData['ip']);
-                $oldData['user_id'] && $this->cache->delete('readByUserId:' . $oldData['user_id']);
-
-                // 如果 IP 或 UserID 发生了变化，清除新数据的缓存键
-                if (isset($update['ip']) && $update['ip'] != $oldData['ip']) {
-                    $this->cache->delete('readByIp:' . $ip);
-                }
-                if (isset($update['user_id']) && $update['user_id'] != $oldData['user_id']) {
-                    $this->cache->delete('readByUserId:' . $update['user_id']);
-                }
-            }
+            $this->invalidateLookups($ips, $userIds);
 
             return $result;
         } finally {
             $this->cache->unlock($lockKey, $token);
         }
+    }
+
+    // IPv6 的展开、压缩及大小写写法必须与数据库读回的文本使用同一缓存键。
+    private function normalizeListIp(string $ip): array
+    {
+        [$text, $packed] = IpHelper::normalizeIp($ip);
+        if (strlen($packed) === 16 && $text === $ip) $text = IpHelper::bin2ip($packed, true);
+        return [$text, $packed];
+    }
+
+    private function invalidateLookups(array $ips, array $userIds): void
+    {
+        $byIp = $this->getState('static', []);
+        $byUser = $this->getState('staticUserId', []);
+        $shared = !empty($this->cacheConfig['stores']);
+        foreach (array_unique($ips) as $ip) {
+            unset($byIp[$ip]);
+            if ($shared) $this->cache->delete('readByIp:' . $ip);
+        }
+        foreach (array_unique($userIds) as $userId) {
+            unset($byUser[$userId]);
+            if ($shared && $userId) $this->cache->delete('readByUserId:' . $userId);
+        }
+        $this->setState('static', $byIp);
+        $this->setState('staticUserId', $byUser);
     }
 
     /**
@@ -187,102 +196,61 @@ class IpListService
 
     public function readByIp(string $ip, array $orderby = [], array $fields = ['*']): array
     {
-        list($ip, $ip2bin) = \Framework\Utils\IpHelper::normalizeIp($ip);
-
-        $static = $this->getState('static', []);
-        if (isset($static[$ip])) return $static[$ip];
-
-        $data = $this->getModel()->read(['ip' => $ip2bin], $orderby, $fields);
-        if (empty($data)) return [];
-
-        $data && $this->format($data);
-
-        $static[$ip] = $data;
-        $this->setState('static', $static);
-        return $data;
+        return $this->lookup(['ip' => $ip], $orderby, $fields, false);
     }
 
-    // 传入正常IP，如192.168.1.1，建议使用 readByCacheIp 方法以获得更好的性能和并发保护
     public function readByCacheIp(string $ip, array $orderby = [], array $fields = ['*']): array
     {
         if (empty($ip)) return [];
-
-        $static = $this->getState('static', []);
-        if (isset($static[$ip])) {
-            $data = $static[$ip];
-            return $data;
-        }
-
-        if (empty($this->cacheConfig['stores'])) {
-            $data = $this->readByIp($ip, $orderby, $fields);
-            return $data;
-        }
-
-        $key = 'readByIp:' . $ip;
-        // 使用 cacheWithLock 进行工业级热点击穿保护
-        $data = $this->cache->cacheWithLock(
-            $key,
-            'lock:readByIp:' . $ip,
-            function () use ($ip, $orderby, $fields) {
-                return $this->readByIp($ip, $orderby, $fields);
-            },
-            3,
-            $this->ttl
-        );
-
-        if (empty($data)) return [];
-
-        $static[$ip] = $data;
-        $this->setState('static', $static);
-        return $data;
+        return $this->lookup(['ip' => $ip], $orderby, $fields, !empty($this->cacheConfig['stores']));
     }
 
     public function readByUserId(int $userId, array $orderby = [], array $fields = ['*']): array
     {
-        $staticUserId = $this->getState('staticUserId', []);
-        if (isset($staticUserId[$userId])) return $staticUserId[$userId];
-        $data = $this->getModel()->read(['user_id' => $userId], $orderby, $fields);
-        if (empty($data)) return [];
-        //$data && $this->format($data);
-        $staticUserId[$userId] = $data;
-        $this->setState('staticUserId', $staticUserId);
-        return $data;
+        return $this->lookup(['user_id' => $userId], $orderby, $fields, false);
     }
 
     public function readByCacheUserId(int $userId, array $orderby = [], array $fields = ['*']): array
     {
         if (empty($userId)) return [];
+        return $this->lookup(['user_id' => $userId], $orderby, $fields, !empty($this->cacheConfig['stores']));
+    }
 
-        $staticUserId = $this->getState('staticUserId', []);
-        if (isset($staticUserId[$userId])) {
-            $data = $staticUserId[$userId];
-            $this->format($data);
-            return $data;
+    // 两种查询共用同一格式化边界，只有数据库返回的原始行需要解码。
+    private function lookup(array $condition, array $orderby, array $fields, bool $shared): array
+    {
+        $byIp = isset($condition['ip']);
+        if ($byIp) {
+            [$index, $condition['ip']] = $this->normalizeListIp($condition['ip']);
+        } else {
+            $index = $condition['user_id'];
         }
+        $state = $byIp ? 'static' : 'staticUserId';
+        $rows = $this->getState($state, []);
+        if (isset($rows[$index])) return $rows[$index];
 
-        if (empty($this->cacheConfig['stores'])) {
-            $data = $this->getModel()->read(['user_id' => $userId], $orderby, $fields);
-            $this->format($data);
-            return $data;
+        $load = function () use ($condition, $orderby, $fields) {
+            $row = $this->getModel()->read($condition, $orderby, $fields);
+            if (!$row) return [];
+            $this->format($row);
+            return $row;
+        };
+        if ($shared) {
+            $key = ($byIp ? 'readByIp:' : 'readByUserId:') . $index;
+            $data = $this->cache->cacheWithLock($key, 'lock:' . $key, $load, 3, $this->ttl);
+            // 旧版按用户缓存原始行（没有 created_at_fmt），Redis 编码失败时还可能留下空串。
+            // 在原锁下重建，空数组是有效的未命中记录，null 保留锁超时语义。
+            if (!$byIp && $data !== null && $data !== [] && !isset($data['created_at_fmt'])) {
+                $this->cache->delete($key);
+                $data = $this->cache->cacheWithLock($key, 'lock:' . $key, $load, 3, $this->ttl);
+            }
+        } else {
+            $data = $load();
         }
+        if (!$data) return [];
 
-        $key = 'readByUserId:' . $userId;
-        // 使用 cacheWithLock 进行工业级热点击穿保护
-        $data = $this->cache->cacheWithLock(
-            $key,
-            'lock:readByUserId:' . $userId,
-            function () use ($userId, $orderby, $fields) {
-                return $this->getModel()->read(['user_id' => $userId], $orderby, $fields);
-            },
-            3,
-            $this->ttl
-        );
-
-        if (empty($data)) return [];
-
-        $staticUserId[$userId] = $data;
-        $this->setState('staticUserId', $staticUserId);
-        $this->format($data);
+        $rows[$index] = $data;
+        $this->setState($state, $rows);
         return $data;
     }
 
@@ -291,7 +259,7 @@ class IpListService
         Validator::make(['condition' => $condition, 'orderby' => $orderby], ['condition' => 'array', 'orderby' => 'array']);
 
         if (isset($condition['ip'])) {
-            list($ip, $ip2bin) = \Framework\Utils\IpHelper::normalizeIp($condition['ip'] ?? '');
+            list($ip, $ip2bin) = IpHelper::normalizeIp($condition['ip'] ?? '');
             $condition['ip'] = $ip2bin;
         }
 
@@ -347,7 +315,7 @@ class IpListService
     public function format(&$data): void{
         if (empty($data)) return;
         // hook app_Services_IpListService_format_start.php
-        $data['ip'] = isset($data['ip']) ? \Framework\Utils\IpHelper::bin2ip($data['ip']) : '0.0.0.0';
+        $data['ip'] = isset($data['ip']) ? IpHelper::bin2ip($data['ip'], true) : '0.0.0.0';
         $data['created_at_fmt'] = empty($data['created_at']) ? '' : $this->i18nDateFmt->format((int)$data['created_at'], 'medium', 'none');
         // hook app_Services_IpListService_format_end.php
     }

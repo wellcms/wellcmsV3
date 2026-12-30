@@ -155,7 +155,7 @@
 			<div class="glass-panel rounded-3xl p-8 sm:p-10 shadow-2xl relative overflow-hidden">
 				<div class="flex flex-col sm:flex-row items-center sm:items-start gap-8 relative z-10">
 					<div
-						class="w-24 h-24 sm:w-32 sm:h-32 rounded-3xl bg-gradient-to-tr from-gray-100 to-white dark:from-white/5 dark:to-white/10 p-4 shadow-inner flex items-center justify-center border border-white/10">
+						class="w-24 h-24 sm:w-32 sm:h-32 rounded-3xl bg-linear-to-tr from-gray-100 to-white dark:from-white/5 dark:to-white/10 p-4 shadow-inner flex items-center justify-center border border-white/10">
 						<?php if (!empty($extension['icon_url'])) { ?>
 						<img src="<?php echo $extension['icon_url'];?>" class="w-full h-full object-contain rounded-2xl"
 							alt="">
@@ -245,12 +245,12 @@
 					<div class="relative">
 						<input type="text" name="username" required
 							placeholder="<?php echo $view->get('language.email');?> / <?php echo $view->get('language.username');?>"
-							class="w-full px-5 py-3.5 rounded-xl bg-gray-50 dark:bg-white/5 border border-transparent focus:border-indigo-500 outline-none text-sm font-bold transition-all" />
+							class="w-full px-5 py-3.5 rounded-xl bg-gray-50 dark:bg-white/5 border border-transparent focus:border-indigo-500 outline-hidden text-sm font-bold transition-all" />
 					</div>
 					<div class="relative">
 						<input type="password" name="password" required
 							placeholder="<?php echo $view->get('language.password');?>"
-							class="w-full px-5 py-3.5 rounded-xl bg-gray-50 dark:bg-white/5 border border-transparent focus:border-indigo-500 outline-none text-sm font-bold transition-all" />
+							class="w-full px-5 py-3.5 rounded-xl bg-gray-50 dark:bg-white/5 border border-transparent focus:border-indigo-500 outline-hidden text-sm font-bold transition-all" />
 					</div>
 					<button type="submit"
 						class="w-full py-4 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl font-black uppercase tracking-widest text-xs shadow-xl shadow-indigo-600/20 transition-all active:scale-[0.98]">

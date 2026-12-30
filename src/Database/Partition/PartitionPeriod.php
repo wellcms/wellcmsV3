@@ -25,6 +25,38 @@ final class PartitionPeriod
     const Month   = 'month';
 
     /**
+     * 归一化分区边界描述。
+     * MySQL: 数值（如 '1735689600'）或 'MAXVALUE'
+     * PgSQL: 'FOR VALUES FROM (1735689600) TO (1743465600)' → 提取 TO 的值
+     *        'DEFAULT' → 'MAXVALUE'
+     *
+     * @param string $raw
+     * @return string
+     */
+    public static function normalizePartitionDescription(string $raw): string
+    {
+        $upper = strtoupper(trim($raw));
+
+        // 纯数值或 MAXVALUE（MySQL 标准格式）
+        if (is_numeric($upper) || $upper === 'MAXVALUE') {
+            return $upper;
+        }
+
+        // PG: 'FOR VALUES FROM (X) TO (Y)' → 取 TO 后的值
+        if (preg_match('/TO\s*\(\s*MAXVALUE\s*\)/i', $raw)) return 'MAXVALUE';
+        if (preg_match("/TO\\s*\\(\\s*'?(-?\\d+)'?\\s*\\)/i", $raw, $m)) {
+            return $m[1];
+        }
+
+        // PG DEFAULT
+        if (stripos($raw, 'DEFAULT') !== false) {
+            return 'MAXVALUE';
+        }
+
+        return $raw;
+    }
+
+    /**
      * 计算下一个分区边界时间戳（UTC，0 点）。
      *
      * Quarter 算法：

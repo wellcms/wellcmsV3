@@ -278,18 +278,18 @@ class WellCMSUI {
     let buttonsHtml = "";
     if (type === "confirm" || onCancel || options.cancelText) {
       buttonsHtml = `
-                <button type="button" class="w-full inline-flex justify-center rounded-xl border border-transparent shadow-sm px-4 py-2 bg-blue-600 text-base font-medium text-white hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 sm:ml-3 sm:w-auto sm:text-sm" id="dialog-confirm-btn">${confirmText}</button>
-                <button type="button" class="mt-3 w-full inline-flex justify-center rounded-xl border border-gray-300 dark:border-gray-600 shadow-sm px-4 py-2 bg-white dark:bg-slate-800 text-base font-medium text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-slate-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 sm:mt-0 sm:ml-3 sm:w-auto sm:text-sm" id="dialog-cancel-btn">${cancelText}</button>
+                <button type="button" class="w-full inline-flex justify-center rounded-xl border border-transparent shadow-xs px-4 py-2 bg-blue-600 text-base font-medium text-white hover:bg-blue-700 focus:outline-hidden focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 sm:ml-3 sm:w-auto sm:text-sm" id="dialog-confirm-btn">${confirmText}</button>
+                <button type="button" class="mt-3 w-full inline-flex justify-center rounded-xl border border-gray-300 dark:border-gray-600 shadow-xs px-4 py-2 bg-white dark:bg-slate-800 text-base font-medium text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-slate-700 focus:outline-hidden focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 sm:mt-0 sm:ml-3 sm:w-auto sm:text-sm" id="dialog-cancel-btn">${cancelText}</button>
             `;
     } else {
       buttonsHtml = `
-                <button type="button" class="w-full inline-flex justify-center rounded-xl border border-transparent shadow-sm px-4 py-2 bg-blue-600 text-base font-medium text-white hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 sm:ml-3 sm:w-auto sm:text-sm" id="dialog-confirm-btn">${confirmText}</button>
+                <button type="button" class="w-full inline-flex justify-center rounded-xl border border-transparent shadow-xs px-4 py-2 bg-blue-600 text-base font-medium text-white hover:bg-blue-700 focus:outline-hidden focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 sm:ml-3 sm:w-auto sm:text-sm" id="dialog-confirm-btn">${confirmText}</button>
             `;
     }
 
     const html = `
             <div id="${dialogId}" class="relative z-[60]" aria-labelledby="modal-title" role="dialog" aria-modal="true">
-                <div class="fixed inset-0 bg-gray-900/50 backdrop-blur-sm transition-opacity" id="dialog-backdrop"></div>
+                <div class="fixed inset-0 bg-gray-900/50 backdrop-blur-xs transition-opacity" id="dialog-backdrop"></div>
                 <div class="fixed inset-0 z-[61] overflow-y-auto">
                     <div class="flex min-h-full items-center justify-center p-4 text-center">
                         <div class="relative transform overflow-hidden rounded-2xl bg-white dark:bg-slate-900 border border-white/20 text-left shadow-2xl transition-all w-full max-w-[calc(100vw-2rem)] ${maxWidthClass} glass-panel">
@@ -304,7 +304,7 @@ class WellCMSUI {
                                         ${iconHtml}
                                         <h3 class="text-lg font-medium leading-6 text-gray-900 dark:text-white text-center mb-4" id="modal-title">${title}</h3>
                                         <div class="mt-2 max-h-[70vh] overflow-y-auto custom-scrollbar">
-                                            <div class="text-sm text-gray-500 dark:text-gray-400 break-words">${body}</div>
+                                            <div class="text-sm text-gray-500 dark:text-gray-400 wrap-break-word">${body}</div>
                                         </div>
                                     </div>
                                 </div>
@@ -639,7 +639,7 @@ class WellCMSUI {
       popup.innerHTML = `
                 <div class="p-4 border-b border-gray-100 dark:border-gray-700 bg-gray-50/50 dark:bg-white/5">
                     <div class="flex items-center">
-                        <img src="${user.avatar || "https://ui-avatars.com/api/?name=User&background=random"}" class="h-10 w-10 rounded-full border border-white dark:border-gray-600 shadow-sm">
+                        <img src="${user.avatar || "https://ui-avatars.com/api/?name=User&background=random"}" class="h-10 w-10 rounded-full border border-white dark:border-gray-600 shadow-xs">
                         <div class="ml-3 overflow-hidden">
                             <p class="flex items-start text-sm font-bold text-gray-900 dark:text-white truncate">${user.username || "User"}</p>
                             <p class="flex items-start text-xs text-gray-500 truncate">${user.groupname || ""}</p>
@@ -1333,25 +1333,16 @@ class WellCMSUI {
     const filename = file.name;
     const filesize = file.size;
 
-    // Calculate Hash for Deduplication / Resume (Optimized for large files)
+    // 上传链路保护：64 位声明只能是完整文件的 SHA-256。超过默认单文件上限
+    // 时不整文件驻留内存，沿用空声明，由服务端合并流计算完整摘要。
     let filehash = "";
-    if (window.crypto && window.crypto.subtle) {
-      let hashData;
-      if (filesize > 5 * 1024 * 1024) {
-        // Semi-hash for large files: first 1MB + last 1MB + metadata for performance
-        const head = file.slice(0, 1024 * 1024);
-        const tail = file.slice(filesize - 1024 * 1024);
-        hashData = new Blob([head, tail, filename, filesize.toString()]);
-      } else {
-        hashData = file;
-      }
-      const buf = await hashData.arrayBuffer();
-      const digest = await crypto.subtle.digest("SHA-256", buf);
+    if (!window.crypto || !window.crypto.subtle) {
+      filehash = this.md5(filename + filesize);
+    } else if (filesize <= 50 * 1024 * 1024) {
+      const digest = await window.crypto.subtle.digest("SHA-256", await file.arrayBuffer());
       filehash = Array.from(new Uint8Array(digest))
         .map((b) => b.toString(16).padStart(2, "0"))
         .join("");
-    } else {
-      filehash = this.md5(filename + filesize);
     }
 
     // Append extra helper
@@ -1583,7 +1574,7 @@ class WellCMSUI {
                             </div>
                             <div class="flex justify-between items-center bg-blue-50 dark:bg-blue-900/20 p-3 rounded-xl border border-blue-100 dark:border-blue-900/30">
                                 <span class="text-xs text-blue-600 dark:text-blue-400 font-medium">Preview</span>
-                                <div class="w-10 h-10 ${maskClass} overflow-hidden border-2 border-white shadow-sm">
+                                <div class="w-10 h-10 ${maskClass} overflow-hidden border-2 border-white shadow-xs">
                                     <canvas id="cropper-preview" class="w-full h-full"></canvas>
                                 </div>
                             </div>
@@ -2182,7 +2173,7 @@ class WellCMSUI {
       // Update Dialog Content
       const dialogEl = document.getElementById("wellcms-global-dialog");
       if (dialogEl) {
-        const bodyContainer = dialogEl.querySelector(".break-words");
+        const bodyContainer = dialogEl.querySelector(".wrap-break-word");
         const titleEl = dialogEl.querySelector("#modal-title");
 
         if (bodyContainer) {

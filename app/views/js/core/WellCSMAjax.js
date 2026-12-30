@@ -145,6 +145,30 @@ async get(url, params = {}, retry = 1) {
   }
 }
 ,
+// 上传链路保护：同一表单的上传、删除和提交共享标识，不放入全站配置。
+bindUploadScope(form, scope) {
+  const field = form.elements.namedItem("uploadScope") || document.createElement("input");
+  field.type = "hidden";
+  field.name = "uploadScope";
+  field.value = /^[a-f0-9]{32}$/.test(scope) ? scope :
+    Array.from(window.crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, "0")).join("");
+  if (!field.form) form.appendChild(field);
+  return field.value;
+},
+
+async removePendingUpload(item, url, hash, uploadScope, csrfToken) {
+  const button = item.querySelector(".delete-temp");
+  button.disabled = true;
+  try {
+    const result = await this.post(url, { action: "delete_temp", hash, uploadScope, _csrf_token: csrfToken });
+    if (result.code !== 0) throw new Error(result.message);
+    item.remove();
+  } catch (error) {
+    button.disabled = false;
+    this.toast(error.message, "error");
+  }
+},
+
 async uploadFileWithProgress(options) {
   const {
     url,
@@ -161,25 +185,16 @@ async uploadFileWithProgress(options) {
   const filename = file.name;
   const filesize = file.size;
 
-  // Calculate Hash for Deduplication / Resume (Optimized for large files)
+  // 上传链路保护：64 位声明只能是完整文件的 SHA-256。超过默认单文件上限
+  // 时不整文件驻留内存，沿用空声明，由服务端合并流计算完整摘要。
   let filehash = "";
-  if (window.crypto && window.crypto.subtle) {
-    let hashData;
-    if (filesize > 5 * 1024 * 1024) {
-      // Semi-hash for large files: first 1MB + last 1MB + metadata for performance
-      const head = file.slice(0, 1024 * 1024);
-      const tail = file.slice(filesize - 1024 * 1024);
-      hashData = new Blob([head, tail, filename, filesize.toString()]);
-    } else {
-      hashData = file;
-    }
-    const buf = await hashData.arrayBuffer();
-    const digest = await crypto.subtle.digest("SHA-256", buf);
+  if (!window.crypto || !window.crypto.subtle) {
+    if (typeof this.md5 === "function") filehash = this.md5(filename + filesize);
+  } else if (filesize <= 50 * 1024 * 1024) {
+    const digest = await window.crypto.subtle.digest("SHA-256", await file.arrayBuffer());
     filehash = Array.from(new Uint8Array(digest))
       .map((b) => b.toString(16).padStart(2, "0"))
       .join("");
-  } else {
-    filehash = this.md5(filename + filesize);
   }
 
   // Append extra helper
@@ -195,6 +210,8 @@ async uploadFileWithProgress(options) {
   initFd.append("filename", filename);
   initFd.append("filesize", filesize);
   initFd.append("filehash", filehash);
+  initFd.append("preferred_chunk_size", preferredChunkSize);
+  initFd.append("supports_direct", "1");
   appendExtra(initFd);
 
   let initResp;
@@ -231,6 +248,18 @@ async uploadFileWithProgress(options) {
   // 2. Chunk Loop
   const data = initResp.data || {};
   const chunkSize = data.chunkSize || preferredChunkSize;
+  if (data.uploadMode === "direct" && filesize <= chunkSize && !(data.uploaded && data.uploaded.length)) {
+    const directFd = new FormData();
+    directFd.append("action", "direct");
+    directFd.append("filename", filename);
+    directFd.append("filesize", filesize);
+    directFd.append("filehash", filehash);
+    directFd.append("file", file);
+    appendExtra(directFd);
+    const result = await this.post(url, directFd, onProgress);
+    if (!result.code && onChunk) onChunk(1, 1);
+    return result;
+  }
   const totalChunks = Math.ceil(filesize / chunkSize);
   const uploadedChunks = new Set(data.uploaded || []);
   const uploadId = data.uploadId || filehash;

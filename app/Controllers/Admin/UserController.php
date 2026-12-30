@@ -94,8 +94,7 @@ class UserController extends BaseController
                 if (false === filter_var($keywords, FILTER_VALIDATE_IP)) {
                     return $this->errorMessage($this->language->get('data_error', ['msg' => $searchType]), 8);
                 }
-                list($ip, $ip2bin) = \Framework\Utils\IpHelper::normalizeIp($keywords);
-                $cond['create_ip'] = $ip2bin;
+                $cond['create_ip'] = $keywords;
             } elseif (in_array($searchType, ['id', 'group_id'], true)) {
                 $cond[$searchType] = (int)$keywords;
             } else {

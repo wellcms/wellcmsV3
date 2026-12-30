@@ -302,7 +302,7 @@ class UserService
             if (!$result) throw new DatabaseException('UserService -> insert(): data writing failed');
 
             $data['id'] = $result;
-            $this->format($data);
+            $this->format($data, true);
 
             $users = $this->getState('users', []);
             $users[$result] = $data;
@@ -341,14 +341,12 @@ class UserService
         if (!$token) return 0;
 
         try {
-            if (isset($update['create_ip'])) {
-                list($ip, $ip2bin) = \Framework\Utils\IpHelper::normalizeIp($update['create_ip'] ?? '');
-                $update['create_ip'] = $ip2bin;
-            }
-
-            if (isset($update['login_ip'])) {
-                list($ip, $ip2bin) = \Framework\Utils\IpHelper::normalizeIp($update['login_ip'] ?? '');
-                $update['login_ip'] = $ip2bin;
+            // SQL 使用二进制，当前请求中已格式化的用户记录只保存文本。
+            $displayIps = [];
+            foreach (['create_ip', 'login_ip'] as $field) {
+                if (isset($update[$field])) {
+                    [$displayIps[$field], $update[$field]] = \Framework\Utils\IpHelper::normalizeIp($update[$field]);
+                }
             }
 
             // 2026-10-23 授权的持久化扩展点；未接管时保持原写入与缓存顺序。
@@ -377,7 +375,7 @@ class UserService
                         $delta = ($operator === '+') ? (float)$value : -(float)$value;
                         $users[$userId][$baseKey] = $current + $delta;
                     } else {
-                        $users[$userId][$key] = $value;
+                        $users[$userId][$key] = $displayIps[$key] ?? $value;
                     }
                 }
 
@@ -463,7 +461,7 @@ class UserService
         // hook app_Services_UserService_read_middle.php
 
         if ($data) {
-            $this->format($data);
+            $this->format($data, true);
             $users[$userId] = $data;
             $this->setState('users', $users);
         }
@@ -540,7 +538,7 @@ class UserService
         $this->sessionService->preloadOnlineStatus(array_keys($datalist));
         $users = $this->getState('users', []);
         foreach ($datalist as &$data) {
-            $this->format($data);
+            $this->format($data, true);
             //$data = $this->safe($data, 0);
             $users[$data['id']] = $data;
         }
@@ -563,7 +561,7 @@ class UserService
         $this->sessionService->preloadOnlineStatus(array_keys($datalist));
         $users = $this->getState('users', []);
         foreach ($datalist as &$data) {
-            $this->format($data);
+            $this->format($data, true);
             $users[$data['id']] = $data;
         }
         unset($data);
@@ -586,7 +584,7 @@ class UserService
         $this->sessionService->preloadOnlineStatus(array_keys($datalist));
         $users = $this->getState('users', []);
         foreach ($datalist as &$data) {
-            $this->format($data);
+            $this->format($data, true);
             $users[$data['id']] = $data;
         }
         unset($data);
@@ -727,7 +725,7 @@ class UserService
         // hook app_Services_UserService_readByEmail_start.php
         $data = $this->getModel()->read(['email' => $email]);
         if ($data) {
-            $this->format($data);
+            $this->format($data, true);
             $users = $this->getState('users', []);
             $users[$data['id']] = $data;
             $this->setState('users', $users);
@@ -745,7 +743,7 @@ class UserService
         $data = $this->getModel()->read(['username' => $username]);
 
         if ($data) {
-            $this->format($data);
+            $this->format($data, true);
             $users = $this->getState('users', []);
             $users[$data['id']] = $data;
             $this->setState('users', $users);
@@ -771,13 +769,15 @@ class UserService
      */
     public function format(&$data): void{
         if (empty($data)) return;
+        // 保持插件覆写的单参数签名。仅原始数据库行传入第二个参数 true，缓存和旧调用保留文本。
+        $packedIp = func_num_args() > 1 && func_get_arg(1) === true;
         $i18nDateFmt = $this->i18nDateFmt;
 
         // hook app_Services_UserService_format_start.php
-        $data['create_ip'] = isset($data['create_ip']) ? \Framework\Utils\IpHelper::bin2ip($data['create_ip']) : '0.0.0.0';
+        $data['create_ip'] = isset($data['create_ip']) ? \Framework\Utils\IpHelper::bin2ip($data['create_ip'], $packedIp) : '0.0.0.0';
         $data['created_at_fmt'] = empty($data['created_at']) ? '' : $i18nDateFmt->format((int)$data['created_at'], 'medium', 'none');
 
-        $data['login_ip'] = isset($data['login_ip']) ? \Framework\Utils\IpHelper::bin2ip($data['login_ip']) : '0.0.0.0';
+        $data['login_ip'] = isset($data['login_ip']) ? \Framework\Utils\IpHelper::bin2ip($data['login_ip'], $packedIp) : '0.0.0.0';
         $data['login_date_fmt'] = empty($data['login_date']) ? '' : $i18nDateFmt->format((int)$data['login_date'], 'medium', 'short');
 
         $data['groupname'] = isset($data['group_id']) ? $this->groupService->name((int)$data['group_id']) : '';

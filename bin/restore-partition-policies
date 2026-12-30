@@ -1,0 +1,40 @@
+#!/usr/bin/env php
+<?php
+declare(strict_types=1);
+
+use App\Services\System\PartitionPolicyRecovery;
+
+if (PHP_SAPI !== 'cli') exit(1);
+if ($argc > 2 || ($argc === 2 && $argv[1] !== '--apply')) {
+    echo "php bin/restore-partition-policies           预览缺失登记\n";
+    echo "php bin/restore-partition-policies --apply   仅补写已核验的登记，不执行分区 DDL\n";
+    exit(($argv[1] ?? '') === '--help' ? 0 : 1);
+}
+$apply = $argc === 2;
+define('APP_PATH', dirname(__DIR__) . DIRECTORY_SEPARATOR);
+define('IN_WELLCMS', true);
+define('DEBUG', 1);
+require APP_PATH . 'app/Core/Compile.php';
+require APP_PATH . 'app/Core/Autoload.php';
+
+$exitCode = 0;
+try {
+    $service = App\Bootstrap::init()->get(PartitionPolicyRecovery::class);
+    $plan = $service->preview();
+    foreach ($plan['changes'] as $table => $config) {
+        printf("%s  %s  %s  advance=%d  retention=%d  hash=%s/%d\n",
+            $table, $config->partitionColumn, $config->period, $config->advanceCount,
+            $config->retention, $config->subPartitionColumn ?? '-', $config->subPartitions);
+    }
+    printf("已有登记 %d，物理分区表 %d，待补写 %d，仍待处理 %d\n",
+        $plan['registered'], $plan['physical'], count($plan['changes']), count($plan['pending']));
+    foreach ($plan['pending'] as $table => $issue) {
+        printf("待处理 %s  %s %s\n", $table, $issue['reason'] ?? 'missing', $issue['detail'] ?? '');
+    }
+    if ($apply) echo '已补写并回读 ' . $service->apply($plan['digest']) . " 张表\n";
+    echo $apply ? "未执行分区 DDL\n" : "仅预览，未写入登记或执行分区 DDL\n";
+} catch (Throwable $e) {
+    fwrite(STDERR, 'ERROR: ' . $e->getMessage() . PHP_EOL);
+    $exitCode = 1;
+}
+exit($exitCode);

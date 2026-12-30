@@ -154,17 +154,19 @@ class KeyValueService
 
     // ---- setting ----
 
-    /**
-     * @return void
-     */
     public function settingGet(string $key)
+    {
+        return $this->settings()[$key] ?? null;
+    }
+
+    public function settings(): array
     {
         $setting = $this->getState('setting');
         if (null === $setting) {
             $setting = $this->cacheGet('setting') ?? [];
             $this->setState('setting', $setting);
         }
-        return $setting[$key] ?? null;
+        return is_array($setting) ? $setting : [];
     }
 
     /** 仅在 setting 写锁内读取主库，避免过期缓存覆盖其他进程刚提交的配置域。 */
@@ -200,7 +202,7 @@ class KeyValueService
     /**
      * 在全局 setting 锁内原子合并指定配置域。
      */
-    public function settingMerge(string $key, array $changes): bool
+    public function settingMerge(string $key, array $changes, bool $onlyMissing = false): bool
     {
         $lockKey = 'lock:setting';
         $token = $this->cache->lock($lockKey, 5) ?? null;
@@ -209,6 +211,9 @@ class KeyValueService
         try {
             list($row, $setting) = $this->readSettingsFromMaster();
             $current = isset($setting[$key]) && is_array($setting[$key]) ? $setting[$key] : [];
+            // 补登记时在锁内重新核对主库，避免覆盖预览后并发写入的同名项。
+            if ($onlyMissing && ((array_key_exists($key, $setting) && !is_array($setting[$key]))
+                || array_intersect_key($current, $changes))) return false;
             $setting[$key] = array_merge($current, $changes);
             if (!$this->persistValue('setting', $setting, $row)) return false;
             if (!$this->publishCache('setting', $setting)) return false;

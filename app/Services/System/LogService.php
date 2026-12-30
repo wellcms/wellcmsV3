@@ -111,6 +111,7 @@ class LogService
         $data = $this->dbModel->read(['id' => $logid], $orderby, $fields);
         if (empty($data)) return [];
 
+        $this->format($data);
         // hook app_Services_LogService_read_end.php
 
         return $data;
@@ -129,6 +130,8 @@ class LogService
         $datalist = $this->dbModel->find($condition, $orderby, $page, $pageSize, $indexKey, $fields);
         if (empty($datalist)) return [];
 
+        foreach ($datalist as &$data) $this->format($data);
+        unset($data);
         // hook app_Services_LogService_find_end.php
 
         return $datalist;
@@ -185,10 +188,6 @@ class LogService
 
         // hook app_Services_LogService_findPaged_before.php
 
-        foreach ($datalist as &$data) {
-            $this->format($data);
-        }
-
         // hook app_Services_UseLogService_findPaged_end.php
 
         return $datalist;
@@ -230,7 +229,7 @@ class LogService
         if (empty($data)) return;
         $i18nDateFmt = $this->i18nDateFmt;
         // hook app_Services_LogService_format_start.php
-        $data['create_ip'] = isset($data['create_ip']) ? \Framework\Utils\IpHelper::bin2ip($data['create_ip']) : '0.0.0.0';
+        $data['create_ip'] = isset($data['create_ip']) ? \Framework\Utils\IpHelper::bin2ip($data['create_ip'], true) : '0.0.0.0';
         $data['created_at_fmt'] = empty($data['created_at']) ? '' : $i18nDateFmt->format((int)$data['created_at'], 'medium', 'none');
         // hook app_Services_LogService_format_end.php
     }

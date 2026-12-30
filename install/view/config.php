@@ -16,7 +16,7 @@
                 <div class="col-span-2">
                     <label class="block text-xs font-bold text-gray-400 uppercase mb-1.5 ml-1"><?php echo $lang['db_type']; ?></label>
                     <div class="relative">
-                        <select name="db[type]" id="dbType" class="w-full px-4 py-2.5 bg-gray-50 border border-gray-100 rounded-xl focus:ring-4 focus:ring-blue-100 focus:border-blue-400 transition-all outline-none text-sm font-medium appearance-none">
+                        <select name="db[type]" id="dbType" class="w-full px-4 py-2.5 bg-gray-50 border border-gray-100 rounded-xl focus:ring-4 focus:ring-blue-100 focus:border-blue-400 transition-all outline-hidden text-sm font-medium appearance-none">
                             <option value="mysql"><?php echo $lang['db_type_mysql']; ?></option>
                             <option value="pgsql" selected><?php echo $lang['db_type_pgsql']; ?></option>
                         </select>
@@ -48,27 +48,27 @@
                 </div>
                 <div class="col-span-2">
                     <label class="block text-xs font-bold text-gray-400 uppercase mb-1.5 ml-1"><?php echo $lang['db_host']; ?></label>
-                    <input type="text" name="db[host]" value="127.0.0.1" class="w-full px-4 py-2.5 bg-gray-50 border border-gray-100 rounded-xl focus:ring-4 focus:ring-blue-100 focus:border-blue-400 transition-all outline-none text-sm font-medium" required>
+                    <input type="text" name="db[host]" value="127.0.0.1" class="w-full px-4 py-2.5 bg-gray-50 border border-gray-100 rounded-xl focus:ring-4 focus:ring-blue-100 focus:border-blue-400 transition-all outline-hidden text-sm font-medium" required>
                 </div>
                 <div>
                     <label class="block text-xs font-bold text-gray-400 uppercase mb-1.5 ml-1"><?php echo $lang['db_port']; ?></label>
-                    <input type="text" name="db[port]" value="5432" class="w-full px-4 py-2.5 bg-gray-50 border border-gray-100 rounded-xl focus:ring-4 focus:ring-blue-100 focus:border-blue-400 transition-all outline-none text-sm font-medium" required>
+                    <input type="text" name="db[port]" value="5432" class="w-full px-4 py-2.5 bg-gray-50 border border-gray-100 rounded-xl focus:ring-4 focus:ring-blue-100 focus:border-blue-400 transition-all outline-hidden text-sm font-medium" required>
                 </div>
                 <div>
                     <label class="block text-xs font-bold text-gray-400 uppercase mb-1.5 ml-1"><?php echo $lang['db_name']; ?></label>
-                    <input type="text" name="db[name]" value="wellcms" class="w-full px-4 py-2.5 bg-gray-50 border border-gray-100 rounded-xl focus:ring-4 focus:ring-blue-100 focus:border-blue-400 transition-all outline-none text-sm font-medium" required>
+                    <input type="text" name="db[name]" value="wellcms" class="w-full px-4 py-2.5 bg-gray-50 border border-gray-100 rounded-xl focus:ring-4 focus:ring-blue-100 focus:border-blue-400 transition-all outline-hidden text-sm font-medium" required>
                 </div>
                 <div class="col-span-2">
                     <label class="block text-xs font-bold text-gray-400 uppercase mb-1.5 ml-1"><?php echo $lang['db_user']; ?></label>
-                    <input type="text" name="db[user]" value="root" class="w-full px-4 py-2.5 bg-gray-50 border border-gray-100 rounded-xl focus:ring-4 focus:ring-blue-100 focus:border-blue-400 transition-all outline-none text-sm font-medium" required>
+                    <input type="text" name="db[user]" value="root" class="w-full px-4 py-2.5 bg-gray-50 border border-gray-100 rounded-xl focus:ring-4 focus:ring-blue-100 focus:border-blue-400 transition-all outline-hidden text-sm font-medium" required>
                 </div>
                 <div class="col-span-2">
                     <label class="block text-xs font-bold text-gray-400 uppercase mb-1.5 ml-1"><?php echo $lang['db_pass']; ?></label>
-                    <input type="password" name="db[pass]" class="w-full px-4 py-2.5 bg-gray-50 border border-gray-100 rounded-xl focus:ring-4 focus:ring-blue-100 focus:border-blue-400 transition-all outline-none text-sm font-medium">
+                    <input type="password" name="db[pass]" class="w-full px-4 py-2.5 bg-gray-50 border border-gray-100 rounded-xl focus:ring-4 focus:ring-blue-100 focus:border-blue-400 transition-all outline-hidden text-sm font-medium">
                 </div>
                 <div class="col-span-2">
                     <label class="block text-xs font-bold text-gray-400 uppercase mb-1.5 ml-1"><?php echo $lang['db_prefix']; ?></label>
-                    <input type="text" name="db[prefix]" value="well_" class="w-full px-4 py-2.5 bg-gray-50 border border-gray-100 rounded-xl focus:ring-4 focus:ring-blue-100 focus:border-blue-400 transition-all outline-none text-sm font-medium" required>
+                    <input type="text" name="db[prefix]" value="well_" class="w-full px-4 py-2.5 bg-gray-50 border border-gray-100 rounded-xl focus:ring-4 focus:ring-blue-100 focus:border-blue-400 transition-all outline-hidden text-sm font-medium" required>
                 </div>
             </div>
 
@@ -95,23 +95,23 @@
             <div class="space-y-4">
                 <div>
                     <label class="block text-xs font-bold text-gray-400 uppercase mb-1.5 ml-1"><?php echo $lang['site_name']; ?></label>
-                    <input type="text" name="sitename" value="My WellCMS" class="w-full px-4 py-2.5 bg-gray-50 border border-gray-100 rounded-xl focus:ring-4 focus:ring-green-100 focus:border-green-400 transition-all outline-none text-sm font-medium" required>
+                    <input type="text" name="sitename" value="My WellCMS" class="w-full px-4 py-2.5 bg-gray-50 border border-gray-100 rounded-xl focus:ring-4 focus:ring-green-100 focus:border-green-400 transition-all outline-hidden text-sm font-medium" required>
                 </div>
                 <div>
                     <label class="block text-xs font-bold text-gray-400 uppercase mb-1.5 ml-1"><?php echo $lang['admin_user']; ?></label>
-                    <input type="text" name="admin[user]" value="admin" class="w-full px-4 py-2.5 bg-gray-50 border border-gray-100 rounded-xl focus:ring-4 focus:ring-green-100 focus:border-green-400 transition-all outline-none text-sm font-medium" required>
+                    <input type="text" name="admin[user]" value="admin" class="w-full px-4 py-2.5 bg-gray-50 border border-gray-100 rounded-xl focus:ring-4 focus:ring-green-100 focus:border-green-400 transition-all outline-hidden text-sm font-medium" required>
                 </div>
                 <div>
                     <label class="block text-xs font-bold text-gray-400 uppercase mb-1.5 ml-1"><?php echo $lang['admin_email']; ?></label>
-                    <input type="email" name="admin[email]" value="admin@example.com" class="w-full px-4 py-2.5 bg-gray-50 border border-gray-100 rounded-xl focus:ring-4 focus:ring-green-100 focus:border-green-400 transition-all outline-none text-sm font-medium" required>
+                    <input type="email" name="admin[email]" value="admin@example.com" class="w-full px-4 py-2.5 bg-gray-50 border border-gray-100 rounded-xl focus:ring-4 focus:ring-green-100 focus:border-green-400 transition-all outline-hidden text-sm font-medium" required>
                 </div>
                 <div>
                     <label class="block text-xs font-bold text-gray-400 uppercase mb-1.5 ml-1"><?php echo $lang['admin_pass']; ?></label>
-                    <input type="password" name="admin[pass]" class="w-full px-4 py-2.5 bg-gray-50 border border-gray-100 rounded-xl focus:ring-4 focus:ring-green-100 focus:border-green-400 transition-all outline-none text-sm font-medium" required>
+                    <input type="password" name="admin[pass]" class="w-full px-4 py-2.5 bg-gray-50 border border-gray-100 rounded-xl focus:ring-4 focus:ring-green-100 focus:border-green-400 transition-all outline-hidden text-sm font-medium" required>
                 </div>
                 <div>
                     <label class="block text-xs font-bold text-gray-400 uppercase mb-1.5 ml-1"><?php echo $lang['admin_pass_confirm']; ?></label>
-                    <input type="password" name="admin[pass_confirm]" class="w-full px-4 py-2.5 bg-gray-50 border border-gray-100 rounded-xl focus:ring-4 focus:ring-green-100 focus:border-green-400 transition-all outline-none text-sm font-medium" required>
+                    <input type="password" name="admin[pass_confirm]" class="w-full px-4 py-2.5 bg-gray-50 border border-gray-100 rounded-xl focus:ring-4 focus:ring-green-100 focus:border-green-400 transition-all outline-hidden text-sm font-medium" required>
                 </div>
             </div>
 

@@ -17,12 +17,28 @@
 		<!-- 分区状态概览 -->
 		<div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
 			<div class="p-4 rounded-xl bg-white/30 dark:bg-white/5 border border-gray-100 dark:border-gray-800">
-				<div class="text-sm text-gray-500 dark:text-gray-400"><?php echo $view->get('language.registered_tables');?></div>
+				<div class="text-sm text-gray-500 dark:text-gray-400"><?php echo $view->get('restore_preview') ? $view->e('language.restore_preview') : $view->e('language.registered_tables');?></div>
 				<div class="text-2xl font-bold text-gray-900 dark:text-white mt-1"><?php echo $view->e('total_tables');?></div>
 			</div>
 		</div>
 
 		<?php if ($view->get('partition_enabled')) { ?>
+			<?php if ($view->get('maintenance_unconfirmed')) { ?>
+			<p role="status" class="mb-6 text-amber-700 dark:text-amber-400"><?php echo $view->e('language.maintenance_notice');?></p>
+			<?php } ?>
+			<?php if ($view->get('restore_preview')) { ?>
+			<p class="mb-6 text-gray-700 dark:text-gray-200"><?php echo $view->e('language.restore_notice');?></p>
+			<?php } ?>
+			<?php if ($view->get('unresolved_tables')) { ?>
+			<div role="alert" class="mb-6 text-amber-700 dark:text-amber-400">
+				<?php echo $view->e('language.pending');?>
+				<ul class="list-disc pl-5 wrap-break-word">
+					<?php foreach ($view->get('unresolved_tables') as $issue) { ?>
+					<li><?php echo htmlspecialchars($issue, ENT_QUOTES, 'UTF-8');?></li>
+					<?php } ?>
+				</ul>
+			</div>
+			<?php } ?>
 			<!-- 分区表清单 -->
 			<div class="overflow-x-auto rounded-xl border border-gray-100 dark:border-gray-800">
 				<table class="w-full text-sm">
@@ -41,18 +57,20 @@
 						<tr class="hover:bg-gray-50 dark:hover:bg-gray-700/80 dark:hover:text-white transition-colors">
 							<td class="px-4 py-3 font-mono text-sm text-gray-900 dark:text-white"><?php echo htmlspecialchars($table, ENT_QUOTES, 'UTF-8');?></td>
 							<td class="px-4 py-3 font-mono text-sm text-gray-600 dark:text-gray-400"><?php echo htmlspecialchars($config['partition_column'], ENT_QUOTES, 'UTF-8');?></td>
-							<td class="px-4 py-3 text-sm text-gray-600 dark:text-gray-400"><?php echo htmlspecialchars($config['period'], ENT_QUOTES, 'UTF-8');?></td>
+							<td class="px-4 py-3 text-sm text-gray-600 dark:text-gray-400"><?php echo htmlspecialchars($config['period'] ?? $view->get('language.pending'), ENT_QUOTES, 'UTF-8');?></td>
 							<td class="px-4 py-3 text-center text-sm">
-								<?php if ($config['sub_partitions'] > 0) { ?>
+								<?php if ($config['sub_partitions'] === null) { ?>
+										<?php echo $view->e('language.unknown');?>
+								<?php } elseif ($config['sub_partitions'] > 0) { ?>
 									<span class="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-blue-100 dark:bg-blue-900/30 text-blue-700 dark:text-blue-300">
-										<?php echo (int)$config['sub_partitions'];?> × HASH
+										<?php echo (int)$config['sub_partitions'];?> × <?php echo htmlspecialchars($config['sub_method'] ?? 'HASH', ENT_QUOTES, 'UTF-8');?> (<?php echo htmlspecialchars($config['sub_partition'], ENT_QUOTES, 'UTF-8');?>)
 									</span>
 								<?php } else { ?>
 									<span class="text-gray-400 dark:text-gray-500">—</span>
 								<?php } ?>
 							</td>
-							<td class="px-4 py-3 text-center text-sm text-gray-600 dark:text-gray-400"><?php echo (int)$config['advance_count'];?></td>
-							<td class="px-4 py-3 text-center text-sm text-gray-600 dark:text-gray-400"><?php echo (int)$config['retention'];?></td>
+							<td class="px-4 py-3 text-center text-sm text-gray-600 dark:text-gray-400"><?php echo $config['advance_count'] === null ? $view->e('language.unknown') : (int)$config['advance_count'];?></td>
+							<td class="px-4 py-3 text-center text-sm text-gray-600 dark:text-gray-400"><?php echo $config['retention'] === null ? $view->e('language.unknown') : (int)$config['retention'];?></td>
 						</tr>
 						<?php } ?>
 					</tbody>
@@ -61,21 +79,31 @@
 
 			<!-- 操作按钮 -->
 			<div class="flex flex-wrap items-center justify-center gap-3 mt-6 pt-6 border-t border-gray-100 dark:border-gray-800">
+				<a class="px-4 py-3 text-blue-700 dark:text-blue-300" href="<?php echo $view->e('restore_link');?>">
+					<?php echo $view->get('restore_preview') ? $view->e('language.back') : $view->e('language.restore_preview');?>
+				</a>
+				<?php if (!$view->get('restore_preview') || $view->get('total_tables')) { ?>
 				<form class="ajax-form" action="<?php echo $view->e('action');?>" method="post">
 					<input type="hidden" name="_csrf_token" value="<?php echo $view->e('csrf_token');?>">
+					<?php if ($view->get('restore_preview')) { ?>
+					<input type="hidden" name="restore_digest" value="<?php echo $view->e('restore_digest');?>">
+					<?php } ?>
 					<button type="submit"
 						class="py-3 px-6 bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs uppercase tracking-widest rounded-xl shadow-lg shadow-blue-500/30 transition-all transform active:scale-[0.98]">
-						<?php echo $view->get('language.execute_maintenance');?>
+						<?php echo $view->get('restore_preview') ? $view->e('language.restore_apply') : $view->e('language.execute_maintenance');?>
 					</button>
 				</form>
 
-				<form class="ajax-form" action="<?php echo $view->e('action');?>?dry_run=1" method="post">
+				<?php } ?>
+				<?php if (!$view->get('restore_preview')) { ?>
+				<form class="ajax-form" action="<?php echo $view->e('dry_run_action');?>" method="post">
 					<input type="hidden" name="_csrf_token" value="<?php echo $view->e('csrf_token');?>">
 					<button type="submit"
 						class="py-3 px-6 bg-gray-200 dark:bg-gray-700 hover:bg-gray-300 dark:hover:bg-gray-600 text-gray-700 dark:text-gray-300 font-bold text-xs uppercase tracking-widest rounded-xl transition-all transform active:scale-[0.98]">
 						<?php echo $view->get('language.dry_run_preview');?>
 					</button>
 				</form>
+				<?php } ?>
 			</div>
 
 		<?php } else { ?>

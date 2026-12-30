@@ -304,6 +304,10 @@ Router::group(['prefix' => '/admin'], function () {
             'requiresCsrf' => ['enable' => true, 'ttl' => 600],
             'requiresUserPerm' => ['enable' => true, 'role' => ['administer', 'setting']]
         ]);
+        Router::post('/restorePartitionPolicies', [PartitionController::class, 'restorePolicies'], [
+            'requiresCsrf' => ['enable' => true, 'ttl' => 600],
+            'requiresUserPerm' => ['enable' => true, 'role' => ['administer', 'setting']]
+        ]);
 
         // 升级检查与处理
         Router::group(['meta' => ['requiresUserPerm' => ['enable' => true, 'role' => ['administer']]]], function () {

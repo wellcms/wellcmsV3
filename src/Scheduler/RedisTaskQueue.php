@@ -35,9 +35,13 @@ LUA;
      */
     private $redis;
 
+    /** @var SuccessStatsRecorder */
+    private $successStats;
+
     public function __construct(\Framework\Cache\Drivers\RedisCache $redis)
     {
         $this->redis = $redis;
+        $this->successStats = new SuccessStatsRecorder($redis);
     }
 
     /**
@@ -282,10 +286,7 @@ LUA;
             // 限制长度，只保留最近 2000 条成功记录
             $this->redis->lTrim(self::SUCCESS_LIST, 0, 1999);
 
-            // 记录到统计 ZSET
-            $this->redis->zAdd('scheduler:stats:success', [$task->updatedAt => $task->id]);
-            // 保持 3 天统计数据
-            $this->redis->expire('scheduler:stats:success', 259200); // 3 天
+            $this->successStats->record($task);
         }
 
         // 从主队列中移除

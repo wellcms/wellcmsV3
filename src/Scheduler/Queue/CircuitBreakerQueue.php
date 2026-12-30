@@ -116,6 +116,10 @@ class CircuitBreakerQueue implements TaskQueueInterface
     // ── 以下方法直接透传 ──
 
     public function pop(): ?Task { return $this->inner->pop(); }
+    public function isExecutableTask(Task $task): bool
+    {
+        return !method_exists($this->inner, 'isExecutableTask') || $this->inner->isExecutableTask($task);
+    }
     public function isCurrentRetainedTask(Task $task): bool
     {
         if (!method_exists($this->inner, 'isCurrentRetainedTask')) throw new \LogicException('Retained task persistence is unavailable');

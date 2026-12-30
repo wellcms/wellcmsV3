@@ -17,6 +17,9 @@ class TaskManage
     private const DEDUPE_PREFIX = 'scheduler:dedupe:';
     private const DEDUPE_TTL = 2592000;
     private const CLAIM_GRACE_SECONDS = 60;
+    private const LUA_ZSCAN = <<<'LUA'
+return redis.call('ZSCAN', KEYS[1], ARGV[1], 'COUNT', ARGV[2])
+LUA;
 
     /** @var \Framework\Scheduler\Interfaces\TaskQueueInterface */
     private $queue;
@@ -170,9 +173,23 @@ class TaskManage
      */
     public function hasActiveTaskOfClass(string $className): bool
     {
-        // 检查 pending/retrying 队列（扫描范围扩大，避免遗漏长排队任务）
-        $ids = $this->redis->zRange('scheduler:queue:zset', 0, 10000);
-        if (!empty($ids)) {
+        $cursor = '0';
+        do {
+            $reply = $this->redis->call(self::LUA_ZSCAN, [
+                $this->redis->withPrefix('scheduler:queue:zset'),
+                $cursor,
+                500,
+            ], 1);
+            if (!is_array($reply) || count($reply) !== 2 || !is_array($reply[1]) || count($reply[1]) % 2 !== 0) {
+                throw new \RuntimeException('Invalid active task scan response');
+            }
+            $cursor = (string)$reply[0];
+            $ids = [];
+            for ($i = 0, $count = count($reply[1]); $i < $count; $i += 2) {
+                $ids[] = (string)$reply[1][$i];
+            }
+            if (empty($ids)) continue;
+
             $raws = $this->redis->hMGet('scheduler:queue:hash', $ids);
             foreach ($raws as $raw) {
                 if (empty($raw)) {
@@ -184,7 +201,7 @@ class TaskManage
                     return true;
                 }
             }
-        }
+        } while ($cursor !== '0');
 
         // 检查 running 队列（扫描 24 小时内活跃任务，避免长任务被误判为无活跃）
         $runningIds = $this->redis->zRangeByScore('scheduler:running:zset', time() - 86400, time());
@@ -758,7 +775,7 @@ class TaskManage
      */
     public function getSuccessCount(): int
     {
-        return $this->redis->zCard('scheduler:stats:success') ?: 0;
+        return $this->getSuccessStats(time() - 259200, time())['count'];
     }
 
     /**
@@ -1201,8 +1218,7 @@ class TaskManage
      */
     private function getSuccessCountByPeriod(int $startTime, int $endTime): int
     {
-        // 使用 Redis ZSET 存储成功任务的时间戳
-        return $this->redis->zCount('scheduler:stats:success', $startTime, $endTime) ?: 0;
+        return $this->getSuccessStats($startTime, $endTime)['count'];
     }
 
     /**
@@ -1219,27 +1235,54 @@ class TaskManage
      */
     private function getAvgExecutionTime(int $startTime, int $endTime): float
     {
-        // 获取时间段内的执行时间
-        $taskIds = $this->redis->zRangeByScore('scheduler:stats:success', $startTime, $endTime);
+        $stats = $this->getSuccessStats($startTime, $endTime, true);
+        return $stats['durationCount'] > 0 ? round($stats['duration'] / $stats['durationCount'], 3) : 0.0;
+    }
 
-        if (empty($taskIds)) {
-            return 0.0;
+    private function getSuccessStats(int $startTime, int $endTime, bool $withDuration = false): array
+    {
+        $stats = ['count' => 0, 'duration' => 0.0, 'durationCount' => 0];
+        if ($withDuration) {
+            $ids = $this->redis->zRangeByScore('scheduler:stats:success', $startTime, $endTime);
+            $stats['count'] = count($ids);
+            if ($ids) {
+                $times = $this->redis->hMGet('scheduler:execution_times', $ids);
+                foreach ($times as $elapsed) {
+                    if ($elapsed === null) continue;
+                    $stats['duration'] += (float)$elapsed;
+                    $stats['durationCount']++;
+                }
+            }
+        } else {
+            $stats['count'] = $this->redis->zCount('scheduler:stats:success', $startTime, $endTime) ?: 0;
         }
 
-        // 批量获取执行时间，使用 hMGet 替代 native pipeline 以保证前缀一致性并减少复杂度
-        $res = $this->redis->hMGet('scheduler:execution_times', $taskIds);
+        $countFields = [];
+        $durationFields = [];
+        $sampleFields = [];
+        $firstMinute = (int)floor($startTime / 60);
+        $lastMinute = (int)floor($endTime / 60);
+        for ($minute = $firstMinute; $minute <= $lastMinute; $minute++) {
+            $bucket = (string)($minute * 60);
+            $countFields[] = $bucket;
+            if (!$withDuration) continue;
+            $durationFields[] = $bucket;
+            $sampleFields[] = $bucket;
+        }
 
-        // 计算平均值
-        $total = 0.0;
-        $count = 0;
-        foreach ($res as $time) {
-            if ($time !== null) {
-                $total += (float)$time;
-                $count++;
+        foreach ($this->redis->hMGet('scheduler:stats:success:count', $countFields) as $count) {
+            $stats['count'] += (int)$count;
+        }
+        if ($withDuration) {
+            foreach ($this->redis->hMGet('scheduler:stats:success:duration', $durationFields) as $duration) {
+                $stats['duration'] += (float)$duration;
+            }
+            foreach ($this->redis->hMGet('scheduler:stats:success:duration_count', $sampleFields) as $count) {
+                $stats['durationCount'] += (int)$count;
             }
         }
 
-        return $count > 0 ? round($total / $count, 3) : 0.0;
+        return $stats;
     }
 
     private function normalizeAndValidate(array $p): array

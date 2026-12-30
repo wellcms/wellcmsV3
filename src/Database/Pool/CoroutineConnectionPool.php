@@ -183,13 +183,13 @@ class CoroutineConnectionPool extends AbstractPool
             }
         }
 
-        // 若从库全熔断，降级到主库（禁止主库进入从库 Channel）
+        // 若没有从库或从库全熔断，降级到主库（禁止主库进入从库 Channel）
         if ($actualRole === 'slave') {
             $shardPool = $this->getShardPool($shard);
             $availableNodes = array_values(array_filter($shardPool->nodes, function (Node $n) {
                 return $n->fusedUntil <= time();
             }));
-            if (empty($availableNodes) && !empty($shardPool->nodes)) {
+            if (empty($availableNodes)) {
                 return $this->getMaster($shard);
             }
         }

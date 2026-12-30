@@ -289,8 +289,11 @@ class OracleGrammar implements GrammarInterface
                     // --- 1. 提取索引 ---
                     preg_match_all('/(?:UNIQUE\s+)?KEY\s+"(\w+)"\s+\((.*?)\)/i', $q, $idxMatches, PREG_SET_ORDER);
 
-                    // 移除原有的 KEY 定义和重复主键声明
-                    $q = preg_replace('/,?\s+PRIMARY\s+KEY\s+\(".*?"\)/i', '', $q);
+                    // 显式主键优先，保留原始列及顺序。仅消除自增映射补出的内联主键。
+                    if (preg_match('/\bPRIMARY\s+KEY\s*\(/i', $q)) {
+                        $q = str_replace('GENERATED AS IDENTITY PRIMARY KEY', 'GENERATED AS IDENTITY', $q);
+                    }
+                    $q = preg_replace('/GENERATED AS IDENTITY PRIMARY KEY\s+PRIMARY\s+KEY\b/i', 'GENERATED AS IDENTITY PRIMARY KEY', $q);
                     $q = preg_replace('/,?(?:\s+)?(?:UNIQUE\s+)?KEY\s+".*?"\s+\(.*?\)/i', '', $q);
 
                     // --- 2. 移除分区定义 (Oracle 本身支持分区但语法复杂，此处默认扁平化处理) ---

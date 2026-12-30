@@ -163,6 +163,9 @@ try {
         $result->executionMs
     );
 
+    if ($result->skippedTables) {
+        echo 'Skipped (no partition policy): ' . implode(', ', $result->skippedTables) . PHP_EOL;
+    }
     $exitCode = $result->errors === 0 ? 0 : 1;
 } catch (\Throwable $e) {
     $logger->error('Partition CLI failed', array(

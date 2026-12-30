@@ -55,9 +55,9 @@ cd /path/to/wellcms
 sudo chown -R www:www storage/tmp/ storage/logs/
 sudo chmod -R 755 storage/tmp/ storage/logs/
 
-# 2. 清理旧编译缓存（如果从其他环境同步或更新代码后，建议执行）
-#    否则旧缓存可能导致代码修复不生效
-sudo rm -rf storage/tmp/classes/* storage/tmp/container.php
+# 2. 从其他环境同步或更新代码后，必须通过后台“清除缓存”或项目公开的
+#    Compile::flushCache() 流程发布新 artifact_epoch 并重建编译产物。
+#    DEBUG=0 不会因源码同步自动更新旧编译类；运行用户必须具备 storage/tmp 写权限。
 
 # 3. 验证 Redis 连接
 php -r "require 'app/Core/Compile.php'; require 'app/Core/Autoload.php'; \$r = \App\Bootstrap::init()->get(\Framework\Cache\Interfaces\CacheInterface::class)->original('redis'); echo \$r->ping() ? 'Redis OK' : 'Redis FAIL';"
@@ -72,7 +72,16 @@ php -r "require 'app/Core/Compile.php'; require 'app/Core/Autoload.php'; \$r = \
 | `--max-runs` | `5000` | 处理任务数上限。空转（队列无任务）不计入。达到上限后进程优雅退出，由 Supervisor 重启。 |
 | `--memory` | `128` | 内存上限（单位：MB）。当 PHP 实际占用内存超过此值时，进程优雅退出，由 Supervisor 重启。 |
 
-### 3. 手动运维命令（调试/临时运行）
+### 3. 调度元数据保留与清理
+
+- 成功、失败统计 ZSET 按完成时间保留 3 天，由维护周期逐成员清理；`scheduler:stats:success` 原始成功记录同时最多保留最新 2000 条。
+- 超量或重复执行的旧成功记录按数值分钟桶聚合到 `scheduler:stats:success:count`、`duration`、`duration_count` 三个 Hash，聚合字段由维护周期按 3 天清理并设置 4 天 TTL。后台成功数、平均耗时和吞吐量按“原始近期记录 + 已淘汰聚合”计算，重复成功按实际执行次数统计，不因原始记录裁剪而丢失。
+- `scheduler:queue:hash` 中普通终态 payload 在 `success`、`dlq:max_retry`、`dlq:other` 各桶最多保留最新 2000 条；无终态索引的孤儿 payload 最多保留 3 天。
+- 原始 `execution_times` 随成功索引保留，淘汰记录的时长和有效样本数转入分钟聚合；活动任务、`retainFailed`、`storageLifecycle` 和无法解析的数据不由通用清理器删除。
+- CLI 与 Swoole 的既有维护周期通过 `RecoveryEngine` 分批执行 `HSCAN` 和原子身份复核，不使用 `FLUSHDB`、整 Hash 删除或全量 `HGETALL`。重启不会立即清空历史残留，清理进度由游标续接。
+- 清理汇总复用 `scheduler.log` 的 `NOTICE` 级别，DEBUG=0 也会落盘；记录完成状态、扫描/删除/跳过/非法数量、Hash 字段、Redis 内存、耗时和游标。完整且有变化的周期记录一次，空闲摘要及相同错误均按 10 分钟节流，不记录原始 payload 或逐任务日志。
+
+### 4. 手动运维命令（调试/临时运行）
 
 ```bash
 cd /path/to/wellcms
@@ -93,7 +102,7 @@ pkill -f "php bin/scheduler"
 tail -f storage/logs/scheduler.out
 ```
 
-### 4. Supervisor 配置示例
+### 5. Supervisor 配置示例
 
 在 `/etc/supervisor/conf.d/` 目录下创建 `wellcms-scheduler.conf`：
 
@@ -103,6 +112,7 @@ tail -f storage/logs/scheduler.out
 command=php /path/to/wellcms/bin/scheduler --max-runs=5000 --memory=128
 directory=/path/to/wellcms
 user=www
+numprocs=1
 autostart=true
 autorestart=true
 startsecs=5
@@ -113,9 +123,27 @@ stopsig=TERM
 stopwaitsecs=30
 ```
 
-### 5. 常用管理命令
+### 6. 日志轮转
+
+在 `/etc/logrotate.d/wellcms-scheduler` 配置系统级轮转，不新增应用内日志轮转层：
+
+```
+/www/wwwroot/wellcms/storage/logs/*/scheduler.log /var/log/wellcms_scheduler.err.log /var/log/wellcms_scheduler.out.log {
+    daily
+    rotate 7
+    compress
+    delaycompress
+    missingok
+    notifempty
+    copytruncate
+    su www www
+}
+```
+
+### 7. 常用管理命令
 
 ```bash
+# 先核验现有积压任务，删除类任务未确认前不得启动全队列消费
 # 更新配置并启动
 supervisorctl reread
 supervisorctl update

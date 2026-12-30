@@ -8,10 +8,10 @@
 <div class="flex flex-col sm:flex-row justify-between items-center mb-6 gap-4 w-full max-w-7xl mx-auto">
 	<div class="flex flex-nowrap items-center space-x-2 w-full sm:w-auto">
 		<div
-			class="inline-flex divide-x divide-gray-200 dark:divide-gray-700 overflow-hidden rounded-xl border border-gray-200 dark:border-gray-700 shadow-sm bg-white/50 dark:bg-slate-800/50 backdrop-blur-md">
+			class="inline-flex divide-x divide-gray-200 dark:divide-gray-700 overflow-hidden rounded-xl border border-gray-200 dark:border-gray-700 shadow-xs bg-white/50 dark:bg-slate-800/50 backdrop-blur-md">
 			<?php $tabMenu = $view->get('tab_menu', []); ?>
 			<?php foreach ($tabMenu as $tab) { ?>
-			<a class="px-4 py-2 text-xs font-bold transition-colors hover:bg-gray-100 dark:hover:bg-white/5 <?php echo $tab['active'] ? 'bg-blue-600 !text-white hover:!bg-blue-700' : 'text-gray-600 dark:text-gray-300'; ?>"
+			<a class="px-4 py-2 text-xs font-bold transition-colors hover:bg-gray-100 dark:hover:bg-white/5 <?php echo $tab['active'] ? 'bg-blue-600 text-white! hover:bg-blue-700!' : 'text-gray-600 dark:text-gray-300'; ?>"
 				href="<?php echo $tab['url']; ?>">
 				<?php echo $tab['label']; ?>
 			</a>
@@ -25,7 +25,7 @@
 				<input type="text" name="keywords" id="searchInput"
 					placeholder="<?php echo $view->get('language.enter_keywords'); ?>"
 					value="<?php echo $view->e('search.keywords'); ?>"
-					class="w-full pl-10 pr-4 py-2 rounded-xl border border-gray-200 dark:border-gray-700 bg-white/50 dark:bg-slate-800/50 focus:outline-none focus:ring-2 focus:ring-blue-500 text-sm">
+					class="w-full pl-10 pr-4 py-2 rounded-xl border border-gray-200 dark:border-gray-700 bg-white/50 dark:bg-slate-800/50 focus:outline-hidden focus:ring-2 focus:ring-blue-500 text-sm">
 				<svg class="w-5 h-5 text-gray-400 absolute left-3 top-2.5" fill="none" stroke="currentColor"
 					viewBox="0 0 24 24">
 					<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
@@ -43,7 +43,7 @@
 		</button>
 		<?php } ?>
 		<a href="<?php echo $view->get('operation_links.dashboard.url');?>"
-			class="px-4 py-2 bg-white dark:bg-slate-800 border border-gray-200 dark:border-gray-700 text-gray-700 dark:text-gray-300 rounded-xl hover:bg-gray-50 dark:hover:bg-white/5 transition-all text-sm font-medium shadow-sm">
+			class="px-4 py-2 bg-white dark:bg-slate-800 border border-gray-200 dark:border-gray-700 text-gray-700 dark:text-gray-300 rounded-xl hover:bg-gray-50 dark:hover:bg-white/5 transition-all text-sm font-medium shadow-xs">
 			<?php echo $view->get('operation_links.dashboard.label'); ?>
 		</a>
 	</div>
@@ -165,7 +165,7 @@
 <!-- Env Setup Guide (when redis or scheduler not ready) -->
 <div
 	class="glass-panel rounded-2xl overflow-hidden mb-6 w-full max-w-7xl mx-auto border border-blue-100 dark:border-blue-900/30">
-	<div class="bg-gradient-to-r from-blue-600 to-indigo-700 px-8 py-10 text-white relative overflow-hidden">
+	<div class="bg-linear-to-r from-blue-600 to-indigo-700 px-8 py-10 text-white relative overflow-hidden">
 		<div class="relative z-10">
 			<h2 class="text-3xl font-extrabold mb-2"><?php echo $view->get('language.env_setup_title'); ?></h2>
 			<p class="text-blue-100 opacity-90"><?php echo $view->get('language.env_setup_subtitle'); ?></p>
@@ -180,9 +180,9 @@
 	<div class="p-8 space-y-10 dark:bg-slate-900/50">
 		<div class="flex gap-6">
 			<div
-				class="flex-shrink-0 flex items-center justify-center w-12 h-12 rounded-2xl bg-blue-100 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400 font-bold text-xl border border-blue-200 dark:border-blue-800 shadow-sm">
+				class="shrink-0 flex items-center justify-center w-12 h-12 rounded-2xl bg-blue-100 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400 font-bold text-xl border border-blue-200 dark:border-blue-800 shadow-xs">
 				1</div>
-			<div class="flex-grow">
+			<div class="grow">
 				<h3 class="text-xl font-bold text-gray-900 dark:text-white mb-2">
 					<?php echo $view->get('language.redis_setup_title'); ?></h3>
 				<p class="text-gray-600 dark:text-gray-400 leading-relaxed mb-4">
@@ -195,20 +195,20 @@
 			</div>
 		</div>
 
-		<div class="h-px bg-gradient-to-r from-transparent via-gray-200 dark:via-gray-700 to-transparent"></div>
+		<div class="h-px bg-linear-to-r from-transparent via-gray-200 dark:via-gray-700 to-transparent"></div>
 
 		<div class="flex gap-6">
 			<div
-				class="flex-shrink-0 flex items-center justify-center w-12 h-12 rounded-2xl bg-indigo-100 dark:bg-indigo-900/30 text-indigo-600 dark:text-indigo-400 font-bold text-xl border border-indigo-200 dark:border-indigo-800 shadow-sm">
+				class="shrink-0 flex items-center justify-center w-12 h-12 rounded-2xl bg-indigo-100 dark:bg-indigo-900/30 text-indigo-600 dark:text-indigo-400 font-bold text-xl border border-indigo-200 dark:border-indigo-800 shadow-xs">
 				2</div>
-			<div class="flex-grow">
+			<div class="grow">
 				<h3 class="text-xl font-bold text-gray-900 dark:text-white mb-2">
 					<?php echo $view->get('language.scheduler_setup_title'); ?></h3>
 				<p class="text-gray-600 dark:text-gray-400 leading-relaxed mb-4">
 					<?php echo $view->get('language.scheduler_setup_desc'); ?></p>
 				<div class="flex space-x-3">
 					<span
-						class="px-4 py-1.5 rounded-full text-xs font-bold bg-indigo-100 dark:bg-indigo-900/30 text-indigo-700 dark:text-indigo-400 border border-indigo-200 dark:border-indigo-800 shadow-sm">Supervisor</span>
+						class="px-4 py-1.5 rounded-full text-xs font-bold bg-indigo-100 dark:bg-indigo-900/30 text-indigo-700 dark:text-indigo-400 border border-indigo-200 dark:border-indigo-800 shadow-xs">Supervisor</span>
 				</div>
 			</div>
 		</div>

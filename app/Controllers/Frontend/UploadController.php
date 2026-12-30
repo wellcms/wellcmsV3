@@ -114,7 +114,8 @@ class UploadController extends BaseController
             RequestUtils::param('mime', ''),
             RequestUtils::param('filehash', ''),
             RequestUtils::param('preferred_chunk_size', 0),
-            (int)RequestUtils::param('is_attachment', 0)
+            (int)RequestUtils::param('is_attachment', 0),
+            (int)RequestUtils::param('supports_direct', 0) === 1
         );
 
         if ($result['is_fast'] ?? false) {

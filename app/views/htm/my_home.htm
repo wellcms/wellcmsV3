@@ -6,7 +6,7 @@
 
     <!-- Welcome Banner / Header Card -->
     <div
-        class="relative overflow-hidden rounded-3xl bg-gradient-to-br from-blue-600 via-indigo-600 to-purple-700 p-8 text-white shadow-2xl mb-8">
+        class="relative overflow-hidden rounded-3xl bg-blue-900 bg-linear-to-br from-blue-600 via-indigo-600 to-purple-700 p-8 text-white shadow-2xl mb-8">
         <!-- Abstract background elements -->
         <div
             class="absolute -right-20 -top-20 h-64 w-64 rounded-full bg-white/10 blur-3xl transition-transform duration-700 hover:scale-110">
@@ -18,9 +18,9 @@
         <div class="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-6">
             <div class="space-y-2">
                 <!--{hook my_home_banner_start.htm}-->
-                <h1 class="text-3xl md:text-4xl font-extrabold tracking-tight">
+                <h1 class="text-3xl md:text-4xl font-extrabold tracking-tight text-white!">
                     <?php echo $view->get('language.sign_in_to'); ?>,
-                    <span class="text-blue-100"><?php echo $view->get('user.username'); ?></span>
+                    <span><?php echo $view->get('user.username'); ?></span>
                 </h1>
                 <!-- <p class="text-blue-100/80 text-lg font-medium max-w-md">
                     <?php echo $view->get('language.my_brief_introduction'); ?>
@@ -30,7 +30,7 @@
 
             <div class="flex flex-wrap gap-3">
                 <a href="<?php echo $view->get('urls.avatar.url'); ?>"
-                    class="flex items-center px-5 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 backdrop-blur-md border border-white/20 transition-all font-semibold text-sm antigravity-float">
+                    class="flex items-center px-5 py-2.5 rounded-xl bg-slate-900/30 hover:bg-blue-800 text-white! backdrop-blur-md border border-white/20 transition-all font-semibold text-sm antigravity-float">
                     <svg class="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
                             d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z">
@@ -74,7 +74,7 @@
         <!-- Left Column: Activity & Core Modules -->
         <div class="lg:col-span-2 space-y-8">
             <!-- Recent Activity Section -->
-            <div class="glass-panel rounded-3xl overflow-hidden shadow-sm border border-gray-100 dark:border-white/5">
+            <div class="glass-panel rounded-3xl overflow-hidden shadow-xs border border-gray-100 dark:border-white/5">
                 <!--{hook my_home_activity_start.htm}-->
                 <!-- <div class="p-6 border-b border-gray-100 dark:border-white/5 flex justify-between items-center bg-gray-50/50 dark:bg-white/5">
                     <div class="flex items-center">
@@ -108,7 +108,7 @@
 
         <!-- Right Column: Account Info & Security -->
         <div class="space-y-8">
-            <div class="glass-panel p-6 rounded-3xl shadow-sm border border-gray-100 dark:border-white/5">
+            <div class="glass-panel p-6 rounded-3xl shadow-xs border border-gray-100 dark:border-white/5">
                 <h3 class="font-bold text-lg mb-6 flex items-center">
                     <svg class="w-5 h-5 mr-2 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.040L3 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622l-.382-3.016z"></path>
@@ -141,7 +141,7 @@
             </div>
 
             <!-- Security Quick Links -->
-            <div class="glass-panel p-6 rounded-3xl shadow-sm border border-gray-100 dark:border-white/5 bg-gray-50/30 dark:bg-white/5">
+            <div class="glass-panel p-6 rounded-3xl shadow-xs border border-gray-100 dark:border-white/5 bg-gray-50/30 dark:bg-white/5">
                 <h3 class="font-bold text-lg mb-4"><?php echo $view->get('language.profile_settings'); ?></h3>
                 <div class="grid grid-cols-1 gap-2">
                     <a href="<?php echo $view->get('urls.password.url'); ?>" class="flex items-center p-3 rounded-xl hover:bg-white dark:hover:bg-white/10 transition-all group">

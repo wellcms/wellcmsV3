@@ -28,6 +28,8 @@
 			<?php echo $header->get('title');?>
 		</title>
 
+		<!-- 在插件样式之前固定 Tailwind 层级，主样式最后加载以保留响应式布局。 -->
+		<style>@layer properties, theme, base, components, utilities;</style>
 		<!--{hook my_header_link_before.htm}-->
 
 		<?php $staticVersion = $view->get('website.static_version'); ?>
@@ -67,9 +69,8 @@
 			<div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
 				<div class="flex justify-between items-center h-16">
 					<div class="flex items-center h-16">
-						<a href="/"
-							class="text-2xl font-bold text-transparent bg-clip-text bg-gradient-to-r from-blue-600 to-indigo-600 dark:from-blue-400 dark:to-indigo-400">
-							WellCMS
+						<a href="/" class="text-2xl font-bold">
+							<span class="text-blue-800 dark:text-blue-200">WellCMS</span>
 						</a>
 						<?php if ($userHome = $view->get('language.user_home')) { ?>
 							<span
@@ -110,9 +111,9 @@
 						</script>
 						<!--{hook my_header_nav_inc_center_user_logged_before.htm}-->
 						<button onclick="wellcms.showUserMenu(this, window.__CURRENT_USER__)"
-							class="relative ml-2 focus:outline-none lg:hidden">
+							class="relative ml-2 focus:outline-hidden lg:hidden">
 							<div
-								class="h-9 w-9 rounded-full bg-gradient-to-r from-blue-500 to-indigo-600 p-0.5 shadow-md hover:shadow-lg transition-all duration-200 hover:scale-105">
+								class="h-9 w-9 rounded-full bg-linear-to-r from-blue-500 to-indigo-600 p-0.5 shadow-md hover:shadow-lg transition-all duration-200 hover:scale-105">
 								<img class="my-avatar h-full w-full rounded-full border-2 border-white dark:border-slate-900 bg-white"
 									src="<?php echo $view->get('user.avatar_url');?>"
 									alt="<?php echo $view->get('user.username');?>">
@@ -131,7 +132,7 @@
 
 				<!-- User Sidebar -->
 				<aside id="sidebar"
-					class="fixed inset-y-0 left-0 z-[60] lg:z-40 w-64 bg-gray-50/95 dark:bg-slate-900/95 backdrop-blur-xl lg:bg-transparent lg:backdrop-blur-none transform -translate-x-full lg:translate-x-0 lg:static lg:inset-auto transition-transform duration-300 shadow-2xl lg:shadow-none flex-shrink-0 p-4 lg:p-0 overflow-y-auto lg:overflow-visible">
+					class="fixed inset-y-0 left-0 z-[60] lg:z-40 w-64 bg-gray-50/95 dark:bg-slate-900/95 backdrop-blur-xl lg:bg-transparent lg:backdrop-blur-none transform -translate-x-full lg:translate-x-0 lg:static lg:inset-auto transition-transform duration-300 shadow-2xl lg:shadow-none shrink-0 p-4 lg:p-0 overflow-y-auto lg:overflow-visible">
 					<div class="glass-panel p-6 rounded-2xl lg:sticky lg:top-24 h-full lg:h-auto">
 
 						<!-- Mobile Close Button -->
@@ -198,7 +199,7 @@
 						<nav class="relative group lg:mt-2">
 							<!-- Up Arrow -->
 							<div id="nav-up-arrow"
-								class="absolute -top-2 left-0 right-0 h-8 bg-gradient-to-b from-gray-50/95 dark:from-slate-900/95 to-transparent z-10 flex items-center justify-center cursor-pointer opacity-0 pointer-events-none transition-opacity duration-300 rounded-t-xl">
+								class="absolute -top-2 left-0 right-0 h-8 bg-linear-to-b from-gray-50/95 dark:from-slate-900/95 to-transparent z-10 flex items-center justify-center cursor-pointer opacity-0 pointer-events-none transition-opacity duration-300 rounded-t-xl">
 								<svg class="w-5 h-5 text-blue-500 animate-bounce" fill="none" stroke="currentColor"
 									viewBox="0 0 24 24">
 									<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5"
@@ -207,7 +208,7 @@
 							</div>
 
 							<div id="nav-scroll-container"
-								class="space-y-1 overflow-y-auto max-h-[calc(100vh-300px)] lg:max-h-[calc(100vh-400px)] scrollbar-hide py-2 focus:outline-none">
+								class="space-y-1 overflow-y-auto max-h-[calc(100vh-300px)] lg:max-h-[calc(100vh-400px)] scrollbar-hide py-2 focus:outline-hidden">
 								<!--{hook my.header_inc_menu_before.htm}-->
 								<?php foreach ($view->get('menu', []) as $key => $item) { ?>
 								<a href="<?php echo $item['original_url']; ?>"
@@ -241,7 +242,7 @@
 
 							<!-- Down Arrow -->
 							<div id="nav-down-arrow"
-								class="absolute -bottom-2 left-0 right-0 h-8 bg-gradient-to-t from-gray-50/95 dark:from-slate-900/95 to-transparent z-10 flex items-center justify-center cursor-pointer opacity-0 pointer-events-none transition-opacity duration-300 rounded-b-xl">
+								class="absolute -bottom-2 left-0 right-0 h-8 bg-linear-to-t from-gray-50/95 dark:from-slate-900/95 to-transparent z-10 flex items-center justify-center cursor-pointer opacity-0 pointer-events-none transition-opacity duration-300 rounded-b-xl">
 								<svg class="w-5 h-5 text-blue-500 animate-bounce" fill="none" stroke="currentColor"
 									viewBox="0 0 24 24">
 									<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5"

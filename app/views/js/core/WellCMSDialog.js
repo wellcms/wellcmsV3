@@ -51,18 +51,18 @@ dialog(options) {
   let buttonsHtml = "";
   if (type === "confirm" || onCancel || options.cancelText) {
     buttonsHtml = `
-              <button type="button" class="w-full inline-flex justify-center rounded-xl border border-transparent shadow-sm px-4 py-2 bg-blue-600 text-base font-medium text-white hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 sm:ml-3 sm:w-auto sm:text-sm" id="dialog-confirm-btn">${confirmText}</button>
-              <button type="button" class="mt-3 w-full inline-flex justify-center rounded-xl border border-gray-300 dark:border-gray-600 shadow-sm px-4 py-2 bg-white dark:bg-slate-800 text-base font-medium text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-slate-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 sm:mt-0 sm:ml-3 sm:w-auto sm:text-sm" id="dialog-cancel-btn">${cancelText}</button>
+              <button type="button" class="w-full inline-flex justify-center rounded-xl border border-transparent shadow-xs px-4 py-2 bg-blue-600 text-base font-medium text-white hover:bg-blue-700 focus:outline-hidden focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 sm:ml-3 sm:w-auto sm:text-sm" id="dialog-confirm-btn">${confirmText}</button>
+              <button type="button" class="mt-3 w-full inline-flex justify-center rounded-xl border border-gray-300 dark:border-gray-600 shadow-xs px-4 py-2 bg-white dark:bg-slate-800 text-base font-medium text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-slate-700 focus:outline-hidden focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 sm:mt-0 sm:ml-3 sm:w-auto sm:text-sm" id="dialog-cancel-btn">${cancelText}</button>
           `;
   } else {
     buttonsHtml = `
-              <button type="button" class="w-full inline-flex justify-center rounded-xl border border-transparent shadow-sm px-4 py-2 bg-blue-600 text-base font-medium text-white hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 sm:ml-3 sm:w-auto sm:text-sm" id="dialog-confirm-btn">${confirmText}</button>
+              <button type="button" class="w-full inline-flex justify-center rounded-xl border border-transparent shadow-xs px-4 py-2 bg-blue-600 text-base font-medium text-white hover:bg-blue-700 focus:outline-hidden focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 sm:ml-3 sm:w-auto sm:text-sm" id="dialog-confirm-btn">${confirmText}</button>
           `;
   }
 
   const html = `
           <div id="${dialogId}" class="relative z-[60]" aria-labelledby="modal-title" role="dialog" aria-modal="true">
-              <div class="fixed inset-0 bg-gray-900/50 backdrop-blur-sm transition-opacity" id="dialog-backdrop"></div>
+              <div class="fixed inset-0 bg-gray-900/50 backdrop-blur-xs transition-opacity" id="dialog-backdrop"></div>
               <div class="fixed inset-0 z-[61] overflow-y-auto">
                   <div class="flex min-h-full items-center justify-center p-4 text-center">
                       <div class="relative transform overflow-hidden rounded-2xl bg-white dark:bg-slate-900 border border-white/20 text-left shadow-2xl transition-all w-full max-w-[calc(100vw-2rem)] ${maxWidthClass}\x20glass-panel">
@@ -77,7 +77,7 @@ dialog(options) {
                                       ${iconHtml}
                                       <h3 class="text-lg font-medium leading-6 text-gray-900 dark:text-white text-center mb-4" id="modal-title">${title}</h3>
                                       <div class="mt-2 max-h-[70vh] overflow-y-auto custom-scrollbar">
-                                          <div class="text-sm text-gray-500 dark:text-gray-400 break-words">${body}</div>
+                                          <div class="text-sm text-gray-500 dark:text-gray-400 wrap-break-word">${body}</div>
                                       </div>
                                   </div>
                               </div>
@@ -506,7 +506,7 @@ async showUserMenu(btn, userData = null) {
     popup.innerHTML = `
               <div class="p-4 border-b border-gray-100 dark:border-gray-700 bg-gray-50/50 dark:bg-white/5">
                   <div class="flex items-center">
-                      <img src="${user.avatar || "https:\x2f\x2fui-avatars.com\x2fapi\x2f?name=User&background=random"}" class="h-10 w-10 rounded-full border border-white dark:border-gray-600 shadow-sm">
+                      <img src="${user.avatar || "https:\x2f\x2fui-avatars.com\x2fapi\x2f?name=User&background=random"}" class="h-10 w-10 rounded-full border border-white dark:border-gray-600 shadow-xs">
                       <div class="ml-3 overflow-hidden">
                           <p class="flex items-start text-sm font-bold text-gray-900 dark:text-white truncate">${user.username || "User"}</p>
                           <p class="flex items-start text-xs text-gray-500 truncate">${user.groupname || ""}</p>
@@ -651,7 +651,7 @@ async ajaxModal(url, title, options = {}) {
     // Update Dialog Content
     const dialogEl = document.getElementById("wellcms-global-dialog");
     if (dialogEl) {
-      const bodyContainer = dialogEl.querySelector(".break-words");
+      const bodyContainer = dialogEl.querySelector(".wrap-break-word");
       const titleEl = dialogEl.querySelector("#modal-title");
 
       if (bodyContainer) {

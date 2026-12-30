@@ -1078,7 +1078,7 @@ class FileStorageService
             $data['newhash'] = bin2hex($data['newhash']);
         }
 
-        $data['create_ip'] = isset($data['create_ip']) ? \Framework\Utils\IpHelper::bin2ip($data['create_ip']) : '0.0.0.0';
+        $data['create_ip'] = isset($data['create_ip']) ? \Framework\Utils\IpHelper::bin2ip($data['create_ip'], true) : '0.0.0.0';
 
         $data['created_at_fmt'] = empty($data['created_at']) ? '' : $i18nDateFmt->format((int)$data['created_at'], 'medium', 'none');
         $data['is_image_fmt'] = !empty($data['is_image']) ? '✓' : '✗';

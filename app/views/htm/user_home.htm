@@ -1,9 +1,9 @@
 <?php use App\Core\Compile;?>
 <?php include Compile::include(APP_PATH.'app/views/htm/header.inc.htm');?>
 
-<main class="flex-grow pb-24 relative z-10">
+<main class="grow pb-24 relative z-10">
     <!-- Profile Header Section -->
-    <div class="relative h-56 md:h-80 bg-gradient-to-br from-indigo-200/60 to-blue-600/70 rounded-b-[3rem] overflow-hidden shadow-2xl">
+    <div class="relative h-56 md:h-80 bg-linear-to-br from-indigo-200/60 to-blue-600/70 rounded-b-[3rem] overflow-hidden shadow-2xl">
         <?php $viewPath = $view->get('website.current.view'); ?>
         <img src="<?php echo $viewPath;?>image/bg-profile.jpeg" alt="Cover" class="w-full h-full object-cover opacity-40 mix-blend-overlay">
 
@@ -22,7 +22,7 @@
         <div class="backdrop-blur-xl bg-white/70 dark:bg-gray-900/70 border border-white/20 dark:border-white/10 shadow-xl rounded-3xl p-6 md:p-10 -mt-16 md:-mt-20">
             <div class="flex flex-col md:flex-row items-center md:items-end gap-6 md:gap-8">
                 <!-- Avatar -->
-                <div class="relative -mt-12 md:-mt-16 flex-shrink-0">
+                <div class="relative -mt-12 md:-mt-16 shrink-0">
                     <img src="<?php echo $view->get('author.avatar_url');?>" alt="Profile"
                         class="w-18 h-18 md:w-24 md:h-24 rounded-full object-cover ring-2 ring-white dark:ring-gray-500 shadow-2xl bg-white transition-transform hover:scale-105 hover:rotate-1">
                     <?php if($view->get('author.online_status')){ ?>
@@ -31,7 +31,7 @@
                 </div>
 
                 <!-- Info -->
-                <div class="flex-grow text-center md:text-left">
+                <div class="grow text-center md:text-left">
                     <div class="flex flex-col md:flex-row md:items-center gap-3 mb-2 justify-center md:justify-start">
                         <h1 class="text-3xl md:text-4xl font-extrabold text-gray-900 dark:text-white tracking-tight">
                             <?php echo $view->get('author.username');?>
@@ -107,7 +107,7 @@
                 <?php if ($user_navigation = $view->get('user_navigation')){ ?>
                 <div class="backdrop-blur-xl bg-white/70 dark:bg-gray-900/70 border border-white/20 dark:border-white/10 shadow-lg rounded-2xl p-2 sticky top-24 z-20 flex items-center gap-2 overflow-x-auto [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]">
                     <?php foreach($user_navigation as $key => $item){ ?>
-                    <div class="relative flex-shrink-0">
+                    <div class="relative shrink-0">
                         <?php if (isset($item['url']) && empty($item['sub'])) { ?>
                         <a href="<?php echo $item['url']; ?>"
                             class="whitespace-nowrap px-5 py-2 text-sm font-bold rounded-xl transition-all duration-300 <?php echo ($key === 0 ? 'bg-indigo-600 text-white shadow-md' : 'text-gray-500 hover:bg-white/50 dark:hover:bg-white/5 dark:text-gray-400'); ?>">
@@ -120,7 +120,7 @@
                 <?php } ?>
 
                 <!-- Activity Feed -->
-                <div class="glass-panel rounded-3xl overflow-hidden shadow-sm border border-gray-100 dark:border-white/5 overflow-hidden">
+                <div class="glass-panel rounded-3xl overflow-hidden shadow-xs border border-gray-100 dark:border-white/5 overflow-hidden">
                     <div class="px-6 py-4 md:px-8 md:py-6 dark:border-gray-700/0 flex items-center justify-between bg-gray-200/50 dark:bg-white/5">
                         <h2 class="text-xs font-black text-gray-400 uppercase tracking-[0.2em]">
                             <?php echo $view->get('language.activity_feed');?></h2>
@@ -132,7 +132,7 @@
                         <?php if (!empty($thread_list)) { ?>
                             <?php foreach ($thread_list as $thread) { ?>
                             <div class="p-4 md:p-6 flex flex-col md:flex-row md:items-center gap-4 hover:bg-gray-50/50 dark:hover:bg-white/5 transition-colors">
-                                <div class="flex-grow min-w-0">
+                                <div class="grow min-w-0">
                                     <h3 class="text-base font-bold text-gray-900 dark:text-white truncate">
                                         <a href="<?php echo $thread['url'] ?? '#'; ?>" class="hover:text-indigo-600 dark:hover:text-indigo-400 transition-colors">
                                             <?php echo $thread['subject'] ?? ($thread['title'] ?? ''); ?>
@@ -145,7 +145,7 @@
                                         <span><?php echo $thread['created_at_fmt'] ?? ''; ?></span>
                                     </div>
                                 </div>
-                                <a href="<?php echo $thread['url'] ?? '#'; ?>" class="hidden md:inline-flex flex-shrink-0 px-4 py-2 text-xs font-bold rounded-lg bg-indigo-50 dark:bg-indigo-900/20 text-indigo-600 dark:text-indigo-300 hover:bg-indigo-100 dark:hover:bg-indigo-900/40 transition-colors">
+                                <a href="<?php echo $thread['url'] ?? '#'; ?>" class="hidden md:inline-flex shrink-0 px-4 py-2 text-xs font-bold rounded-lg bg-indigo-50 dark:bg-indigo-900/20 text-indigo-600 dark:text-indigo-300 hover:bg-indigo-100 dark:hover:bg-indigo-900/40 transition-colors">
                                     <?php echo $view->get('language.view_details'); ?>
                                 </a>
                             </div>

@@ -34,11 +34,30 @@ class Session implements \Framework\Session\SessionInterface
      */
     private $started = false;
 
-    public function __construct(string $id = '', array $data = [])
+    /** 仅 Web 会话等待持久化；独立内存会话同步完成。回调不进入会话数据。 */
+    private $afterSave;
+
+    public function __construct(string $id = '', array $data = [], bool $managed = false)
     {
+        $this->afterSave = $managed ? [] : null;
         $this->id = $id;
         $this->data = $data;
         $this->started = !empty($id);
+    }
+
+    public function deferUntilSaved(callable $callback): bool
+    {
+        if ($this->afterSave === null) return false;
+        $this->afterSave[] = $callback;
+        return true;
+    }
+
+    public function finishSave(): void
+    {
+        if (!$this->afterSave) return;
+        $callbacks = $this->afterSave;
+        $this->afterSave = [];
+        foreach ($callbacks as $callback) $callback();
     }
 
     public function start(): void
@@ -83,6 +102,7 @@ class Session implements \Framework\Session\SessionInterface
     public function destroy(): void
     {
         $this->data = [];
+        if ($this->afterSave !== null) $this->afterSave = [];
         $this->started = false;
     }
 

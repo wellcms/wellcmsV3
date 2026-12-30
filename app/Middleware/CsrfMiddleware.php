@@ -38,17 +38,19 @@ class CsrfMiddleware implements \Framework\Http\Interfaces\MiddlewareInterface
             // hook app_Middleware_CsrfMiddleware_process_center.php
 
             $user = $request->getAttribute('user');
-            if (empty($user)) return $messageController->errorMessage('Forbidden', 8);
             $token = $params['_csrf_token'] ?? $request->getHeaderLine('X-CSRF-TOKEN') ?: ($params['X-CSRF-TOKEN'] ?? '');
 
             // hook app_Middleware_CsrfMiddleware_process_after.php
 
-            if (!$this->tokenService->verifyToken($token, $user['salt'], $this->ttl, true)) {
+            if (empty($user) || !is_string($token) || !$this->tokenService->verifyToken($token, $user['salt'], $this->ttl, true)) {
+                $route = $request->getAttribute('_route_handler');
+                $this->container->get(\Framework\Logger\LoggerInterface::class)->warning('CSRF verification failed', [
+                    'uid' => (int)($user['id'] ?? 0),
+                    'route' => is_array($route) && is_string($route[0] ?? null) && is_string($route[1] ?? null)
+                        ? $route[0] . '::' . $route[1] : '',
+                ]);
                 return $messageController->errorMessage('Forbidden', 8);
             }
-
-            // hook app_Middleware_CsrfMiddleware_process_end.php
-            return $handler->handle($request);
         } catch (\Throwable $e) {
             $logger = $this->container->get(\Framework\Logger\LoggerInterface::class);
             $logger->error("Error in " . get_class($this) . ": " . $e->getMessage());
@@ -58,5 +60,8 @@ class CsrfMiddleware implements \Framework\Http\Interfaces\MiddlewareInterface
             $messageController = $this->container->get(\App\Controllers\Base\MessageController::class);
             return $messageController->errorMessage('CSRF verification error: ' . $e->getMessage(), 500);
         }
+
+        // hook app_Middleware_CsrfMiddleware_process_end.php
+        return $handler->handle($request);
     }
 }

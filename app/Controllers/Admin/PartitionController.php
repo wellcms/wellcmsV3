@@ -10,12 +10,14 @@ namespace App\Controllers\Admin;
 use Framework\Http\Interfaces\{ResponseInterface, ServerRequestInterface};
 use App\Controllers\Base\BaseController;
 use App\Traits\Admin\AdminTrait;
+use App\Services\System\PartitionPolicyRecovery;
 use Framework\Database\Partition\PartitionManager;
 
 /**
  * 分区管理后台控制器。
  *
  *   GET  /admin/PartitionStatus         → index()
+ *   POST /admin/restorePartitionPolicies → restorePolicies()
  *   POST /admin/PostPartitionMaintain   → postMaintain()
  *
  * 权限（路由 meta 声明）：
@@ -39,12 +41,32 @@ class PartitionController extends BaseController
         $menu = $this->getAdminMenu();
 
         $statusList = array();
+        $unresolved = array();
+        $preview = ($request->getQueryParams()['restorePreview'] ?? '') === '1';
+        $digest = '';
         $partitionEnabled = false;
         $pm = $this->getPartitionManager();
         if ($pm !== null) {
-            // 状态页先按真实结构和完整声明恢复登记，再读取状态；不被残缺旧缓存阻断。
-            $pm->adoptExistingTables();
-            $statusList = $pm->getStatus();
+            if ($preview) {
+                try {
+                    $plan = $this->container->get(PartitionPolicyRecovery::class)->preview();
+                } catch (\Throwable $e) {
+                    $this->container->get(\Framework\Logger\LoggerInterface::class)
+                        ->error('Partition recovery preview failed', ['exception' => $e]);
+                    return $this->errorMessage($this->language->get('partition_restore_failed'), 11);
+                }
+                $statusList = PartitionManager::formatStatus($plan['changes']);
+                $digest = $plan['digest'];
+                foreach ($plan['pending'] as $table => $issue) {
+                    $reason = $this->language->get('partition_skip_' . ($issue['reason'] ?? 'missing'));
+                    $unresolved[] = $table . ' (' . $reason . (isset($issue['detail']) ? ' ' . $issue['detail'] : '') . ')';
+                }
+            } else {
+                $statusList = $pm->getStatus(true);
+                foreach ($statusList as $table => $row) {
+                    if ($row['period'] === null) $unresolved[] = $table;
+                }
+            }
             $partitionEnabled = true;
         }
 
@@ -61,13 +83,27 @@ class PartitionController extends BaseController
             'menu_fixed' => array('parent' => 'other', 'child' => 'partition'),
             'csrf_token' => $csrfToken,
             'status_list' => $statusList,
+            'unresolved_tables' => $unresolved,
             'partition_enabled' => $partitionEnabled,
-            'total_tables' => count($statusList),
+            'maintenance_unconfirmed' => $partitionEnabled && !$preview && !$this->container
+                ->get(\Framework\Cache\Interfaces\CacheInterface::class)->get(PartitionManager::LAST_RUN_KEY),
+            'total_tables' => count($statusList) - ($preview ? 0 : count($unresolved)),
+            'restore_preview' => $preview,
+            'restore_digest' => $digest,
+            'restore_link' => $this->urlGenerator->url($pageLinkString, $preview ? [] : ['restorePreview' => 1]),
             'extra' => array(),
             'page_link' => $this->urlGenerator->url($pageLinkString),
             'page_link_string' => $pageLinkString,
-            'action' => $this->urlGenerator->url('admin/PostPartitionMaintain'),
+            'action' => $this->urlGenerator->url($preview ? 'admin/restorePartitionPolicies' : 'admin/PostPartitionMaintain'),
+            'dry_run_action' => $this->urlGenerator->url('admin/PostPartitionMaintain', ['dry_run' => 1]),
             'language' => array(
+                'maintenance_notice' => $this->language->get('partition_maintenance_notice'),
+                'restore_preview' => $this->language->get('partition_restore_preview'),
+                'restore_apply' => $this->language->get('partition_restore_apply'),
+                'restore_notice' => $this->language->get('partition_restore_notice'),
+                'back' => $this->language->get('back'),
+                'pending' => $this->language->get('pending'),
+                'unknown' => $this->language->get('unknown'),
                 'partition_management' => $this->language->get('partition_management'),
                 'registered_tables' => $this->language->get('registered_tables'),
                 'execute_maintenance' => $this->language->get('execute_maintenance'),
@@ -84,6 +120,24 @@ class PartitionController extends BaseController
 
         // hook app_Controllers_Admin_PartitionController_index_end.php
         return $this->render($routeMeta['layout'], $data, true);
+    }
+
+    /** 单独的 POST 入口只补登记，不能落入分区维护和任务调度。 */
+    public function restorePolicies(ServerRequestInterface $request): ResponseInterface
+    {
+        $digest = $request->getParsedBody()['restore_digest'] ?? '';
+        if (!is_string($digest) || !preg_match('/^[a-f0-9]{64}$/D', $digest)) {
+            return $this->errorMessage($this->language->get('partition_restore_failed'), 7);
+        }
+        try {
+            $count = $this->container->get(PartitionPolicyRecovery::class)->apply($digest);
+        } catch (\Throwable $e) {
+            $this->container->get(\Framework\Logger\LoggerInterface::class)
+                ->error('Partition policy recovery failed', ['exception' => $e]);
+            return $this->errorMessage($this->language->get('partition_restore_failed'), 14);
+        }
+        return $this->successMessage($this->language->get('operation_success') . ' (' . $count . ')',
+            0, $this->urlGenerator->url('admin/PartitionStatus'), 1);
     }
 
     /**
@@ -110,29 +164,14 @@ class PartitionController extends BaseController
         try {
 
             // maintain() 在 DDL 前统一核验和恢复，不先读取可能残缺的旧登记。
-            $result = $pm->maintain($dryRun);
+            $result = $pm->maintain($dryRun, 'admin');
 
             // 非预览模式下成功后，启动每日调度任务（如存在 Scheduler）
             // 使用与 Job 自循环相同的日期 dedupeKey，确保全局唯一
             if (!$dryRun && $result->errors === 0) {
                 try {
                     $taskManage = $this->container->get(\Framework\Scheduler\TaskManage::class);
-                    $now = time();
-                    $scheduledAt = strtotime('tomorrow 03:00');
-                    if ($scheduledAt === false || $scheduledAt <= $now) {
-                        $scheduledAt = strtotime('+1 day 03:00');
-                    }
-                    $dedupeKey = 'job:partition:maintain:daily:' . gmdate('Ymd');
-                    $dispatch = $taskManage->createTask(array(
-                        'className'   => \App\Jobs\PartitionMaintainJob::class,
-                        'methodName'  => 'handle',
-                        'args'        => array(),
-                        'scheduledAt' => $scheduledAt,
-                        'dedupeKey'   => $dedupeKey,
-                        'timeout'     => 300,
-                        'maxRetries'  => 2,
-                        'retryDelay'  => 60,
-                    ));
+                    $dispatch = $taskManage->createTask(\App\Jobs\PartitionMaintainJob::nextTask());
                     if (!\Framework\Scheduler\TaskDispatchResult::isAccepted($dispatch)) {
                         try {
                             $logger = $this->container->get(\Framework\Logger\LoggerInterface::class);
@@ -167,6 +206,7 @@ class PartitionController extends BaseController
                     : sprintf('Done: %d created, %d dropped, %d errors', $result->partitionsCreated, $result->partitionsDropped, $result->errors),
                 'data' => array(
                     'tables_scanned'     => $result->tablesScanned,
+                    'skipped_tables'     => $result->skippedTables ?? [],
                     'partitions_created' => $result->partitionsCreated,
                     'partitions_dropped' => $result->partitionsDropped,
                     'errors'             => $result->errors,

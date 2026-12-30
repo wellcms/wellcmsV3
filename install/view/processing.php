@@ -25,7 +25,7 @@
             <span class="text-xs font-bold text-gray-400 uppercase tracking-widest">Deployment Engine Logs</span>
         </div>
         <div class="w-full bg-gray-900 rounded-2xl p-6 shadow-2xl relative overflow-hidden group">
-            <div class="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-blue-500 via-indigo-500 to-purple-500 opacity-50"></div>
+            <div class="absolute top-0 left-0 w-full h-1 bg-linear-to-r from-blue-500 via-indigo-500 to-purple-500 opacity-50"></div>
             <div id="processLog" class="font-mono text-[11px] leading-relaxed text-blue-300 h-[460px] overflow-y-auto scrollbar-hide space-y-1">
                 <div class="text-gray-500 select-none"># Initializing WellCMS 3.0 Deployment Engine...</div>
             </div>

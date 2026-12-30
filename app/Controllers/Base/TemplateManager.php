@@ -14,6 +14,7 @@ class TemplateManager
 {
     /** @var \Framework\Cache\Interfaces\CacheInterface */
     protected $cache;
+    private $kv;
     /** @var string */
     protected $themesPath;
     /** @var string */
@@ -29,9 +30,10 @@ class TemplateManager
     /** @var string */
     protected $themeIdentity = '';
 
-    public function __construct(\Framework\Cache\Interfaces\CacheInterface $cache, string $themesPath = '', string $pluginsPath = '', array $devicePrefixes = [])
+    public function __construct(\Framework\Cache\Interfaces\CacheInterface $cache, string $themesPath = '', string $pluginsPath = '', array $devicePrefixes = [], ?\App\Services\System\KeyValueService $kv = null)
     {
         $this->cache = $cache;
+        $this->kv = $kv;
         $this->themesPath = $themesPath;
         $this->pluginsPath = $pluginsPath;
         $this->devicePrefixes = $devicePrefixes;
@@ -95,17 +97,14 @@ class TemplateManager
      */
     protected function resolvePhysicalPath($templateDir, string $fileName, ?string $id, ServerRequestInterface $request): string
     {
-        $config = $this->loadThemeContext();
-        $theme = isset($config['themes']['theme']) ? $config['themes']['theme'] : '';
+        $themes = $this->loadThemeContext();
         $prefix = $this->getDevicePrefix($request);
         $templateFile = $prefix . $fileName . '.htm';
 
-        if ($theme) {
-            $themeChildren = !empty($config['theme_children']) ? $config['theme_children'] : [];
-            $paths = $this->generatePaths($templateFile, $id, $theme, $themeChildren);
-            foreach ($paths as $path) {
-                if (file_exists($path)) return $path;
-            }
+        foreach ($themes as $theme) {
+            $dir = $this->themesPath . $theme . '/htm/';
+            if ($id && is_file($dir . $id . '_' . $templateFile)) return $dir . $id . '_' . $templateFile;
+            if (is_file($dir . $templateFile)) return $dir . $templateFile;
         }
 
         // 插件路径检测
@@ -138,12 +137,9 @@ class TemplateManager
             return $this->themeContext;
         }
 
-        $setting = $this->cache->get('setting') ?? [];
-        $this->themeContext = is_array($setting) ? $setting : [];
-        $theme = (string)($this->themeContext['themes']['theme'] ?? '');
-        $children = $this->themeContext['theme_children'] ?? [];
-        $children = is_array($children) ? $children : [];
-        $this->themeIdentity = hash('sha256', $theme . "\0" . serialize($children));
+        $setting = $this->kv ? $this->kv->settings() : (array)$this->cache->get('setting');
+        $this->themeContext = \App\Services\Extension\ThemeHierarchy::directories($setting, $this->themesPath);
+        $this->themeIdentity = hash('sha256', serialize($this->themeContext));
         return $this->themeContext;
     }
 
@@ -161,38 +157,6 @@ class TemplateManager
             return $this->devicePrefixes['tablet'] ?? '';
         }
         return '';
-    }
-
-    /**
-     * 生成可能的模板路径列表，优先级从高到低
-     * @param string $templateFile 模板文件名（含设备前缀）
-     * @param string|null $id 绑定对象ID（可选）
-     * @param string $theme 当前主题
-     * @param array $themeChildren 主题子项列表，包含子主题信息和日期（用于排序）
-     */
-    protected function generatePaths(string $templateFile, ?string $id, string $theme, array $themeChildren): array
-    {
-        $paths = [];
-        if (!empty($themeChildren)) {
-            uasort($themeChildren, function ($a, $b) {
-                return ($b['date'] ?? 0) - ($a['date'] ?? 0);
-            });
-            foreach ($themeChildren as $child) {
-                if (!empty($child['theme'])) {
-                    $dir = $this->themesPath . $child['theme'] . '/htm/';
-                    if ($id) $paths[] = $dir . $id . '_' . $templateFile;
-                    $paths[] = $dir . $templateFile;
-                }
-            }
-        }
-
-        if ($theme) {
-            $dir = $this->themesPath . $theme . '/htm/';
-            if ($id) $paths[] = $dir . $id . '_' . $templateFile;
-            $paths[] = $dir . $templateFile;
-        }
-
-        return $paths;
     }
 
     protected function persistMap(): void

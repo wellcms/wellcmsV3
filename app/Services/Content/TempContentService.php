@@ -307,7 +307,7 @@ class TempContentService
             $data['id'] = \Framework\Utils\UuidHelper::fromBinary($data['id']);
         }
 
-        $data['create_ip'] = isset($data['create_ip']) ? \Framework\Utils\IpHelper::bin2ip($data['create_ip']) : '0.0.0.0';
+        $data['create_ip'] = isset($data['create_ip']) ? \Framework\Utils\IpHelper::bin2ip($data['create_ip'], true) : '0.0.0.0';
         $data['created_at_fmt'] = empty($data['created_at']) ? '' : $i18nDateFmt->format((int)$data['created_at'], 'medium', 'none');
         $data['data_fmt'] = isset($data['data']) ? json_decode($data['data'], true) : [];
 

@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<!--
+    演示文件：文章预览页（对应 plugins/well_article/views/htm/article_preview_detail.htm）
+    功能：以快照形式渲染未发布文章（标题/摘要/正文），供作者在发布前核对
+    纯静态演示稿
+-->
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <meta name="robots" content="noindex, nofollow">
+    <title>预览：模板编译与物理压平详解 - WellCMS 演示</title>
+    <link rel="stylesheet" href="../assets/css/dux.css">
+    <link rel="stylesheet" href="../assets/css/style.css">
+</head>
+<body class="flex flex-col min-h-screen bg-stone-50 dark:bg-slate-950 text-stone-900 dark:text-gray-200 font-sans">
+
+    <header class="sticky top-0 z-50 bg-stone-50/90 dark:bg-slate-900/90 backdrop-blur-md border-b border-stone-200 dark:border-slate-800">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex items-center justify-between h-16">
+                <a href="index.htm" class="flex items-center gap-2 shrink-0">
+                    <div class="w-8 h-8 rounded-lg bg-rose-500 flex items-center justify-center text-white font-black text-sm shadow-md shadow-rose-500/30">W</div>
+                    <span class="text-xl font-black tracking-tight">WellCMS <span class="text-rose-500">3.0</span></span>
+                </a>
+                <div class="flex items-center gap-2">
+                    <span class="inline-flex items-center gap-1.5 rounded-full bg-amber-100 dark:bg-amber-500/15 text-amber-700 dark:text-amber-400 px-3 py-1 text-xs font-black">
+                        <span class="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse"></span>预览模式
+                    </span>
+                    <button onclick="wellcms.toggleDarkMode()" class="p-2 rounded-lg hover:bg-stone-200 dark:hover:bg-white/10 transition-colors" title="切换深浅色"><span class="dark:hidden">🌙</span><span class="hidden dark:inline">☀️</span></button>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <main class="flex-1 mx-auto w-full max-w-7xl px-4 py-12 md:px-8" id="main-content">
+        <article class="rounded-2xl border border-stone-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs mx-auto max-w-3xl p-6 md:p-8">
+            <header class="pb-6">
+                <p class="mb-4 text-sm font-black text-blue-600 uppercase tracking-[0.2em]">文章预览</p>
+                <h1 class="mt-2 text-3xl font-black leading-relaxed tracking-tight md:text-4xl">
+                    模板编译与物理压平详解：插件碎片如何烧录进主模板
+                </h1>
+                <p class="mt-3 text-base leading-relaxed text-stone-500 dark:text-gray-400 font-medium">
+                    从 Compile 的工作机制讲起，解释 3.0 如何在编译期完成碎片聚合、语言包合并与资产清单生成，彻底消除运行时磁盘探测。
+                </p>
+            </header>
+            <div class="mt-6 wrap-break-word border-t border-stone-100 pt-6 text-base leading-relaxed text-stone-700 dark:border-slate-800 dark:text-gray-300 space-y-4">
+                <p>每次请求都去磁盘上探测插件碎片，是一种隐形税：文件 stat 的开销、opcode 缓存的碎片化、以及部署时的不一致风险，都会随着插件数量线性放大。</p>
+                <p>WellCMS 3.0 的思路是把这件事彻底搬到编译期。插件声明的模板碎片、语言包和静态资产，在编译阶段被聚合并直接烧录进最终模板产物；运行时拿到的就是一份物理压平的文件，加载复杂度恒定为 O(1)。</p>
+                <p class="rounded-xl border border-stone-200 dark:border-slate-700 bg-stone-50 dark:bg-slate-800/60 p-4 text-sm text-stone-500 dark:text-gray-400">本页面为预览快照，内容尚未发布，链接与统计均不代表线上状态。</p>
+            </div>
+        </article>
+    </main>
+
+    <footer class="border-t border-stone-200 dark:border-slate-800 bg-white/60 dark:bg-slate-950">
+        <div class="max-w-7xl mx-auto px-4 py-4 flex flex-col sm:flex-row justify-between items-center gap-2 text-xs text-stone-400">
+            <span>© 2026 <a href="http://www.wellcms.com/" target="_blank" class="font-bold hover:text-rose-500">WellCMS</a> 演示站 · 页面为 UI 演示稿，数据均为演示数据</span>
+            <span>Processed: <b>0.0231</b>, SQL: <b>18</b></span>
+        </div>
+    </footer>
+    <script src="../assets/js/main.js"></script>
+</body>
+</html>

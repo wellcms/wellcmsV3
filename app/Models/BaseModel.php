@@ -129,7 +129,8 @@ class BaseModel
         foreach ($groups as $shard => $rows) {
             $read = function () use ($shard, $rows, $columns, $table, $fields): array {
                 $pdo = $this->db->connect('master', (string)$shard);
-                $grammar = \Framework\Database\Driver\PdoDriver::createGrammar($pdo->getAttribute(\PDO::ATTR_DRIVER_NAME));
+                $driver = $pdo->getAttribute(\PDO::ATTR_DRIVER_NAME);
+                $grammar = \Framework\Database\Driver\PdoDriver::createGrammar($driver);
                 $where = [];
                 foreach ($columns as $column) $where[] = $grammar->wrap($column) . ' = ?';
                 $tuple = '(' . implode(' AND ', $where) . ')';
@@ -137,7 +138,11 @@ class BaseModel
                 foreach ($rows as $row) $parameters = array_merge($parameters, array_values($row));
                 $sql = $grammar->compileSelect($fields, $table, [], [implode(' OR ', array_fill(0, count($rows), $tuple))], [], null, null);
                 $statement = $pdo->prepare($sql);
-                try { $statement->execute($parameters); return \Framework\Database\Driver\PdoDriver::normalizeFetchResult($statement->fetchAll(\PDO::FETCH_ASSOC)); }
+                // 上传保护：已授权与普通查询统一数字类型，保留精确定位、二进制字段和原事务边界。
+                try {
+                    $statement->execute($parameters);
+                    return \Framework\Database\Driver\PdoDriver::normalizeFetchResult($statement, $driver);
+                }
                 finally { $statement->closeCursor(); }
             };
             $result = array_merge($result, $this->db->inTransaction((string)$shard) ? $read() : $this->db->transaction($read, 1, (string)$shard));

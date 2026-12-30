@@ -4,6 +4,22 @@
 
 ---
 
+## 普通 Web 请求投递持久化任务
+
+普通 Web 启动时不会自动装配完整的调度队列。单独取得 TaskManage 不能证明任务会持久化。需要持久化投递时，先配置 Redis、任务表和 dual_write.enabled，确保 Web 和 worker 使用相同的配置。在首次解析任务管理器前，按现有云存储生产者的方式注册服务提供者。已有队列时复用已有绑定。注册服务不会启动 worker。
+
+~~~php
+if (!$container->has(\Framework\Scheduler\Interfaces\TaskQueueInterface::class)) {
+    $container->makeTransient(\App\Providers\SchedulerServiceProvider::class)->register($container);
+}
+$tasks = $container->get(\Framework\Scheduler\TaskManage::class);
+if (!$tasks->isV2DualWriteActive()) {
+    throw new \RuntimeException('Persistent scheduler unavailable');
+}
+~~~
+
+需要与业务写入一起提交时，在同一个数据库事务内调用 $tasks->createTaskInTransaction($payload)，检查 TaskDispatchResult::isAccepted($result)。未确认时先核对任务状态和去重键，避免重复投递。单独部署 worker 并验证消费和失败恢复。
+
 ## 一、 Job 任务类开发规范
 
 所有的任务逻辑必须封装在类中。

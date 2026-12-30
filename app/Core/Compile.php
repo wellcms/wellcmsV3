@@ -186,20 +186,18 @@ class Compile
         if (empty(self::$config) && !file_exists($srcFile)) {
             return $srcFile;
         }
-        // 缓存优先：命中即返回，生产路径只做一次 stat
-        // (open_basedir 下每次 stat 要逐分量校验路径，实测可省 1.3-2.3ms/请求)
-        $cacheFile = (string)self::getCachePath($srcFile);
-        $cacheExists = file_exists($cacheFile);
-        if ($debug === 0) {
-            if ($cacheExists) return $cacheFile;
-            if (!file_exists($srcFile)) return $srcFile;
-        } elseif (!file_exists($srcFile)) {
+        $cacheFile = self::getCachePath($srcFile);
+        // 线上命中只检查一次产物，不读取源文件。
+        if ($debug === 0 && file_exists($cacheFile)) {
+            return $cacheFile;
+        }
+        if (!file_exists($srcFile)) {
             return $srcFile;
         }
 
-        if ($debug > 1 || !$cacheExists || filemtime($srcFile) > @filemtime($cacheFile)) {
-            self::atomicWrite($cacheFile, (string)self::compile($srcFile));
-        }
+        // 各模式共用路径。源文件时间无法判断旧产物是否压缩，也无法反映子模板变更。
+        // 调试时重新生成内容，atomicWrite 在内容未变时跳过写入。
+        self::atomicWrite($cacheFile, (string)self::compile($srcFile));
 
         return $cacheFile;
     }
@@ -212,7 +210,7 @@ class Compile
         if (!is_file($srcFile)) {
             throw new \RuntimeException("Unable to refresh missing source file: {$srcFile}");
         }
-        $cacheFile = (string)self::getCachePath($srcFile);
+        $cacheFile = self::getCachePath($srcFile);
         self::atomicWrite($cacheFile, (string)self::compile($srcFile));
         clearstatcache(true, $srcFile);
         clearstatcache(true, $cacheFile);
@@ -476,7 +474,7 @@ $content = "<?php\n/** WellCMS Compiled Language Cache - O(1) Performance **/\n"
      * 获取编译缓存路径 (重构版：分层寻址)
      * @return string
      */
-    private static function getCachePath(string $srcFile)
+    private static function getCachePath(string $srcFile): string
     {
         if (empty(self::$config)) {
             self::init(null);
@@ -495,12 +493,7 @@ $content = "<?php\n/** WellCMS Compiled Language Cache - O(1) Performance **/\n"
         $relative = ltrim(substr($srcFile, strlen($appPath)), '/\\');
         $relative = strtr($relative, "/\\", DIRECTORY_SEPARATOR);
 
-        // 固定路径 + rename 原子覆盖：require 要么读到旧完整文件要么新完整文件，
-        // 编译产物永远只有一份，不存在代际孤儿
-        $cachePath = rtrim(self::$config['tmp_path'], '/') . '/' . $subDir . '/' . $relative;
-
-        // 实际发布时由 atomicWrite 创建目录；缓存加载不重复探测父目录。
-        return $cachePath;
+        return rtrim(self::$config['tmp_path'], '/') . '/' . $subDir . '/' . $relative;
     }
 
     /**
@@ -892,8 +885,9 @@ $content = "<?php\n/** WellCMS Compiled Language Cache - O(1) Performance **/\n"
                 if ($cleanupFailed) {
                     throw new \RuntimeException("Unable to remove PHP compile temporary file: {$tmpFile}");
                 }
-            } else {
-                // 模板文件压缩
+            } elseif (in_array($ext, ['htm', 'html', 'tpl'], true)
+                && !preg_match('~<(?:script|style|pre|textarea)\b~i', $content)) {
+                // 含原始文本的模板保留空白，避免破坏行注释、字符串和预格式化内容。
                 $content = preg_replace([
                     '#<!--.*?-->#s',
                     '#[\r\n\t]+#',
@@ -1255,7 +1249,7 @@ if (empty($content)) continue;
     private static function atomicWrite(string $path, string $content): void
     {
         // 实际需要发布的产物若字节相同则保留原文件，资源清单等也避免重复写入。
-        $unchanged = defined('DEBUG') && (int)\DEBUG > 1 && is_file($path)
+        $unchanged = defined('DEBUG') && (int)\DEBUG > 0 && is_file($path)
             && file_get_contents($path, false, null, 0, strlen($content) + 1) === $content;
         if ($unchanged) {
             return;
@@ -1319,6 +1313,9 @@ if (empty($content)) continue;
                 throw new \RuntimeException("Unable to atomically publish compile cache: {$path}");
             }
             $temporary = '';
+            if (defined('DEBUG') && (int)\DEBUG > 0 && function_exists('opcache_invalidate')) {
+                opcache_invalidate($path, true);
+            }
         } catch (\Throwable $e) {
             if (is_resource($fp)) {
                 fclose($fp);

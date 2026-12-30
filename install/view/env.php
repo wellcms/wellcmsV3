@@ -12,7 +12,7 @@
         </div>
     </div>
 
-    <div class="overflow-x-auto border border-gray-100 rounded-2xl shadow-sm bg-white no-scrollbar">
+    <div class="overflow-x-auto border border-gray-100 rounded-2xl shadow-xs bg-white no-scrollbar">
         <table class="w-full text-left border-collapse">
             <thead class="bg-gray-50/50">
                 <tr>

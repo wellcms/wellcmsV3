@@ -176,7 +176,7 @@ class AttachmentService
                     $data = $this->getModel()->read(['id' => $id], $orderby, $fields);
                     if (empty($data)) return [];
                     // 必须先 format 处理掉二进制字段
-                    $this->format($data);
+                    $this->format($data, true);
                     return $data;
                 },
                 3,
@@ -188,13 +188,13 @@ class AttachmentService
             // 如果 cacheWithLock 返回 null (可能是锁超时或未命中)，兜底查库
             if (!empty($this->cacheConfig['stores'])) {
                 $data = $this->getModel()->read(['id' => $id], $orderby, $fields);
-                if ($data) $this->format($data);
+                if ($data) $this->format($data, true);
             }
             return $data ?: [];
         }
 
-        // 如果是从缓存拿到的，可能已经 format 过了，但 format 方法本身是幂等的
-        $this->format($data);
+        // 上传保护：缓存回调已解码 IP，命中后只需按当前语言刷新显示字段。
+        $this->format($data, empty($this->cacheConfig['stores']));
         return $data;
     }
 
@@ -212,7 +212,7 @@ class AttachmentService
         $datalist = $this->getModel()->find($condition, $orderby, $page, $pageSize, $indexKey, $fields);
         if (empty($datalist)) return [];
 
-        foreach ($datalist as &$data) $this->format($data);
+        foreach ($datalist as &$data) $this->format($data, true);
         unset($data);
 
         // hook app_Services_AttachmentService_find_end.php
@@ -928,11 +928,11 @@ class AttachmentService
     /**
      * @param array $data
      */
-    public function format(&$data): void{
+    public function format(&$data, bool $packedIp = false): void{
         if (empty($data)) return;
         $i18nDateFmt = $this->i18nDateFmt;
         // hook app_Services_AttachmentService_format_start.php
-        $data['create_ip'] = isset($data['create_ip']) ? \Framework\Utils\IpHelper::bin2ip($data['create_ip']) : '0.0.0.0';
+        $data['create_ip'] = isset($data['create_ip']) ? \Framework\Utils\IpHelper::bin2ip($data['create_ip'], $packedIp) : '0.0.0.0';
         $data['created_at_fmt'] = empty($data['created_at']) ? '' : $i18nDateFmt->format((int)$data['created_at'], 'medium', 'none');
         // hook app_Services_AttachmentService_format_end.php
     }

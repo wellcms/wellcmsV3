@@ -153,13 +153,14 @@ class PartitionManager
      * 幂等、可重入。
      *
      * @param bool $dryRun true 时只输出计划不执行 DDL
+     * @param string|null $trigger 由调用入口指定来源，未指定时沿用运行环境判断
      * @return MaintenanceResult
      */
-    public function maintain(bool $dryRun = false): MaintenanceResult
+    public function maintain(bool $dryRun = false, ?string $trigger = null): MaintenanceResult
     {
         // hook Framework_Database_Partition_PartitionManager_maintain_start.php
         $result = new MaintenanceResult();
-        $result->trigger = $this->detectTrigger();
+        $result->trigger = $trigger ?? $this->detectTrigger();
 
         $startTime = microtime(true);
 
@@ -185,8 +186,12 @@ class PartitionManager
             ));
 
             // 全量维护补齐漏管表，避免某个插件先注册后永久遮蔽其他存量表。
-            $this->registry->discoverExisting($this->prefix);
-            $configs = $this->registry->getAll();
+            $configs = $this->registry->recoverForMaintenance($this->prefix, $result);
+            if ($result->skippedTables) {
+                $this->logger->warning('Partition maintenance skipped tables without policies', array(
+                    'tables' => $result->skippedTables,
+                ));
+            }
             $connections = ['' => $pdo];
             foreach ($configs as $table => $config) {
                 $shard = $this->db->resolveShard($table);
@@ -223,7 +228,9 @@ class PartitionManager
 
         $this->logger->info('PartitionMaintain completed', array(
             'trigger'            => $result->trigger,
+            'dry_run'            => $dryRun,
             'tables_scanned'     => $result->tablesScanned,
+            'skipped_tables'     => $result->skippedTables,
             'partitions_created' => $result->partitionsCreated,
             'partitions_dropped' => $result->partitionsDropped,
             'errors'             => $result->errors,
@@ -354,7 +361,7 @@ class PartitionManager
             }
 
             // FPM 模式：直接执行
-            $this->maintain();
+            $this->maintain(false, 'lazy');
             return true;
         } finally {
             $this->cache->unlock('partition:lazy:flag', (string)$lockToken);
@@ -368,13 +375,28 @@ class PartitionManager
     /**
      * 获取所有注册表的分区状态摘要。
      *
+     * @param bool $inspect 是否只读核验物理目录，未登记表仅展示物理结构
      * @return array<string, array> 以 table 名为键的状态数组
      */
-    public function getStatus(): array
+    public function getStatus(bool $inspect = false): array
     {
         $status = array();
-        $configs = $this->registry->getAll();
+        if ($inspect) {
+            list($configs, $unresolved) = $this->registry->inspectExisting($this->prefix);
+            foreach ($unresolved as $table => $layout) {
+                $status[$table] = array('table' => $table) + $layout;
+            }
+        } else {
+            $configs = $this->registry->getAll();
+        }
 
+        return $status + self::formatStatus($configs);
+    }
+
+    /** 状态页与恢复预览共用相同的逐表展示字段。 */
+    public static function formatStatus(array $configs): array
+    {
+        $status = array();
         foreach ($configs as $table => $config) {
             $status[$table] = array(
                 'table'             => $config->table,
@@ -524,7 +546,7 @@ class PartitionManager
             foreach ($rows as $row) {
                 $result[] = array(
                     'name'        => $row['partition_name'],
-                    'description' => $this->normalizePartitionDescription(
+                    'description' => PartitionPeriod::normalizePartitionDescription(
                         $row['partition_description']
                     ),
                     'position'    => (int)$row['partition_ordinal_position'],
@@ -539,38 +561,6 @@ class PartitionManager
             ));
             throw $e;
         }
-    }
-
-    /**
-     * 归一化分区边界描述。
-     * MySQL: 数值（如 '1735689600'）或 'MAXVALUE'
-     * PgSQL: 'FOR VALUES FROM (1735689600) TO (1743465600)' → 提取 TO 的值
-     *        'DEFAULT' → 'MAXVALUE'
-     *
-     * @param string $raw
-     * @return string
-     */
-    private function normalizePartitionDescription(string $raw): string
-    {
-        $upper = strtoupper(trim($raw));
-
-        // 纯数值或 MAXVALUE（MySQL 标准格式）
-        if (is_numeric($upper) || $upper === 'MAXVALUE') {
-            return $upper;
-        }
-
-        // PG: 'FOR VALUES FROM (X) TO (Y)' → 取 TO 后的值
-        if (preg_match('/TO\s*\(\s*MAXVALUE\s*\)/i', $raw)) return 'MAXVALUE';
-        if (preg_match("/TO\\s*\\(\\s*'?(-?\\d+)'?\\s*\\)/i", $raw, $m)) {
-            return $m[1];
-        }
-
-        // PG DEFAULT
-        if (stripos($raw, 'DEFAULT') !== false) {
-            return 'MAXVALUE';
-        }
-
-        return $raw;
     }
 
     /**
@@ -869,8 +859,7 @@ class PartitionManager
             return 'cli';
         }
 
-        // 后台管理操作通过 $_SERVER 参数或请求特征判断较复杂，
-        // 统一归为 admin，由 PartitionAdminController 设置特征标记
+        // 未指定来源的 Web 调用沿用默认值。
         return 'lazy';
     }
 }

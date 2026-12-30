@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<!--
+    演示文件：专题合集总览（对应 plugins/well_article/views/htm/article_collections.htm，mode=overview）
+    功能：专题卡网格（平色封面/名称/描述/文章数/预览/进入按钮） / 游标分页；
+    合集详情模式（mode=special）以注释标出，列表结构与分类页一致
+-->
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <title>专题 - 文章 - WellCMS 演示</title>
+    <link rel="stylesheet" href="../assets/css/dux.css">
+    <link rel="stylesheet" href="../assets/css/style.css">
+</head>
+<body class="flex flex-col min-h-screen bg-stone-50 dark:bg-slate-950 text-stone-900 dark:text-gray-200 font-sans">
+
+    <header class="sticky top-0 z-50 bg-stone-50/90 dark:bg-slate-900/90 backdrop-blur-md border-b border-stone-200 dark:border-slate-800">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex items-center justify-between h-16">
+                <a href="index.htm" class="flex items-center gap-2 shrink-0">
+                    <div class="w-8 h-8 rounded-lg bg-rose-500 flex items-center justify-center text-white font-black text-sm shadow-md shadow-rose-500/30">W</div>
+                    <span class="text-xl font-black tracking-tight">WellCMS <span class="text-rose-500">3.0</span></span>
+                </a>
+                <nav class="hidden md:flex items-center gap-6 text-sm font-bold text-stone-500 dark:text-gray-400">
+                    <a href="index.htm" class="hover:text-rose-500 transition-colors">首页</a>
+                    <a href="article_index.htm" class="text-stone-900 dark:text-white border-b-2 border-rose-500 pb-0.5">文章</a>
+                    <a href="forum_index.htm" class="hover:text-rose-500 transition-colors">论坛</a>
+                    <a href="forum_collection_list.htm" class="hover:text-rose-500 transition-colors">合集</a>
+                </nav>
+                <div class="flex items-center gap-2">
+                    <button onclick="wellcms.toggleDarkMode()" class="p-2 rounded-lg hover:bg-stone-200 dark:hover:bg-white/10 transition-colors" title="切换深浅色"><span class="dark:hidden">🌙</span><span class="hidden dark:inline">☀️</span></button>
+                    <a href="my_home.htm" title="个人中心"><span class="w-9 h-9 rounded-xl bg-linear-to-br from-rose-400 to-amber-500 flex items-center justify-center text-white text-sm font-black shadow-sm">林</span></a>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <main class="flex-1 mx-auto w-full max-w-7xl px-4 py-6 md:px-8" id="main-content">
+        <header class="mb-8">
+            <h1 class="text-3xl font-black tracking-tight">专题合集</h1>
+            <p class="mt-2 text-sm text-stone-500 dark:text-gray-400 font-medium">成体系的主题内容，一次读透一个方向</p>
+        </header>
+
+        <div class="grid grid-cols-1 gap-6 md:grid-cols-2">
+            <!-- 专题卡 -->
+            <section class="rounded-2xl border border-stone-200 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-hidden shadow-xs hover:shadow-md transition-shadow">
+                <a class="group block overflow-hidden" href="article_category.htm">
+                    <div class="h-40 w-full bg-blue-600 flex items-center justify-center transition-transform duration-200 group-hover:scale-105">
+                        <span class="text-5xl font-black text-white/90 tracking-tight">3.0 升级</span>
+                    </div>
+                </a>
+                <div class="p-6">
+                    <h2 class="text-lg font-black">
+                        <a class="transition hover:text-blue-600" href="article_category.htm">3.0 升级指南</a>
+                    </h2>
+                    <p class="mt-2 text-sm leading-6 text-stone-500 dark:text-gray-400">从 2.x 平滑升级到 3.0 的官方路径：数据迁移、主题适配、插件兼容性一次讲清。</p>
+                    <p class="mt-3">
+                        <span class="inline-flex items-center gap-1 rounded-full border border-stone-200 bg-stone-50 px-3 py-1 text-xs font-black text-stone-600 dark:border-slate-700 dark:bg-slate-800 dark:text-gray-300">12 篇文章</span>
+                    </p>
+                    <ul class="mt-4 space-y-2">
+                        <li><a class="block truncate text-sm font-medium text-stone-600 dark:text-gray-300 transition hover:text-blue-600" href="article_detail.htm">从 2.x 升级到 3.0 的完整清单</a></li>
+                        <li><a class="block truncate text-sm font-medium text-stone-600 dark:text-gray-300 transition hover:text-blue-600" href="article_detail.htm">新容器与自动装配详解</a></li>
+                        <li><a class="block truncate text-sm font-medium text-stone-600 dark:text-gray-300 transition hover:text-blue-600" href="article_detail.htm">主题迁移：扁平化寻址怎么做</a></li>
+                    </ul>
+                    <a class="mt-4 inline-flex items-center justify-center gap-1 rounded-xl bg-blue-600 px-4 py-2 text-xs font-black text-white transition hover:bg-blue-700 shadow-md shadow-blue-600/25" href="article_category.htm">进入专题</a>
+                </div>
+            </section>
+
+            <section class="rounded-2xl border border-stone-200 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-hidden shadow-xs hover:shadow-md transition-shadow">
+                <a class="group block overflow-hidden" href="article_category.htm">
+                    <div class="h-40 w-full bg-violet-500 flex items-center justify-center transition-transform duration-200 group-hover:scale-105">
+                        <span class="text-5xl font-black text-white/90 tracking-tight">插件实战</span>
+                    </div>
+                </a>
+                <div class="p-6">
+                    <h2 class="text-lg font-black">
+                        <a class="transition hover:text-violet-600" href="article_category.htm">插件开发实战</a>
+                    </h2>
+                    <p class="mt-2 text-sm leading-6 text-stone-500 dark:text-gray-400">从第一个钩子上手，到完整的商城插件架构，社区贡献者的实战合集。</p>
+                    <p class="mt-3">
+                        <span class="inline-flex items-center gap-1 rounded-full border border-stone-200 bg-stone-50 px-3 py-1 text-xs font-black text-stone-600 dark:border-slate-700 dark:bg-slate-800 dark:text-gray-300">18 篇文章</span>
+                    </p>
+                    <ul class="mt-4 space-y-2">
+                        <li><a class="block truncate text-sm font-medium text-stone-600 dark:text-gray-300 transition hover:text-violet-600" href="article_detail.htm">钩子系统：从入门到精通</a></li>
+                        <li><a class="block truncate text-sm font-medium text-stone-600 dark:text-gray-300 transition hover:text-violet-600" href="article_detail.htm">原子服务一表一导实战</a></li>
+                        <li><a class="block truncate text-sm font-medium text-stone-600 dark:text-gray-300 transition hover:text-violet-600" href="article_detail.htm">路由元数据驱动开发</a></li>
+                    </ul>
+                    <a class="mt-4 inline-flex items-center justify-center gap-1 rounded-xl bg-violet-600 px-4 py-2 text-xs font-black text-white transition hover:bg-violet-700 shadow-md shadow-violet-600/25" href="article_category.htm">进入专题</a>
+                </div>
+            </section>
+
+            <section class="rounded-2xl border border-stone-200 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-hidden shadow-xs hover:shadow-md transition-shadow">
+                <a class="group block overflow-hidden" href="article_category.htm">
+                    <div class="h-40 w-full bg-emerald-500 flex items-center justify-center transition-transform duration-200 group-hover:scale-105">
+                        <span class="text-5xl font-black text-white/90 tracking-tight">大数据</span>
+                    </div>
+                </a>
+                <div class="p-6">
+                    <h2 class="text-lg font-black">
+                        <a class="transition hover:text-emerald-600" href="article_category.htm">大数据量实践</a>
+                    </h2>
+                    <p class="mt-2 text-sm leading-6 text-stone-500 dark:text-gray-400">千万级数据下的表设计、分区、游标分页与异步统计。</p>
+                    <p class="mt-3">
+                        <span class="inline-flex items-center gap-1 rounded-full border border-stone-200 bg-stone-50 px-3 py-1 text-xs font-black text-stone-600 dark:border-slate-700 dark:bg-slate-800 dark:text-gray-300">9 篇文章</span>
+                    </p>
+                    <ul class="mt-4 space-y-2">
+                        <li><a class="block truncate text-sm font-medium text-stone-600 dark:text-gray-300 transition hover:text-emerald-600" href="article_detail.htm">分区表在千万级数据下的实践</a></li>
+                        <li><a class="block truncate text-sm font-medium text-stone-600 dark:text-gray-300 transition hover:text-emerald-600" href="article_detail.htm">游标分页的正确姿势</a></li>
+                    </ul>
+                    <a class="mt-4 inline-flex items-center justify-center gap-1 rounded-xl bg-emerald-600 px-4 py-2 text-xs font-black text-white transition hover:bg-emerald-700 shadow-md shadow-emerald-600/25" href="article_category.htm">进入专题</a>
+                </div>
+            </section>
+
+            <section class="rounded-2xl border border-stone-200 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-hidden shadow-xs hover:shadow-md transition-shadow">
+                <a class="group block overflow-hidden" href="article_category.htm">
+                    <div class="h-40 w-full bg-amber-400 flex items-center justify-center transition-transform duration-200 group-hover:scale-105">
+                        <span class="text-5xl font-black text-stone-900/90 tracking-tight">公告</span>
+                    </div>
+                </a>
+                <div class="p-6">
+                    <h2 class="text-lg font-black">
+                        <a class="transition hover:text-amber-600" href="article_category.htm">官方公告汇编</a>
+                    </h2>
+                    <p class="mt-2 text-sm leading-6 text-stone-500 dark:text-gray-400">版本发布、规则调整与社区大事记。</p>
+                    <p class="mt-3">
+                        <span class="inline-flex items-center gap-1 rounded-full border border-stone-200 bg-stone-50 px-3 py-1 text-xs font-black text-stone-600 dark:border-slate-700 dark:bg-slate-800 dark:text-gray-300">26 篇文章</span>
+                    </p>
+                    <ul class="mt-4 space-y-2">
+                        <li><a class="block truncate text-sm font-medium text-stone-600 dark:text-gray-300 transition hover:text-amber-600" href="article_detail.htm">WellCMS 3.0.2 发布说明</a></li>
+                        <li><a class="block truncate text-sm font-medium text-stone-600 dark:text-gray-300 transition hover:text-amber-600" href="article_detail.htm">社区内容规范 v3 更新</a></li>
+                    </ul>
+                    <a class="mt-4 inline-flex items-center justify-center gap-1 rounded-xl bg-amber-500 px-4 py-2 text-xs font-black text-white transition hover:bg-amber-600 shadow-md shadow-amber-500/25" href="article_category.htm">进入专题</a>
+                </div>
+            </section>
+        </div>
+
+        <!-- 游标分页 -->
+        <nav class="mt-8 flex items-center justify-between gap-3" aria-label="分页">
+            <span></span>
+            <span>
+                <a class="inline-flex items-center justify-center gap-1 rounded-xl border border-stone-200 bg-white px-4 py-2 text-sm font-bold text-stone-600 transition hover:border-stone-900 hover:text-stone-900 dark:border-slate-700 dark:bg-slate-900 dark:text-gray-300" rel="next" href="#">下一页 <span aria-hidden="true">→</span></a>
+            </span>
+        </nav>
+
+        <!-- 合集详情模式（mode = special，演示稿不渲染）：
+             返回链接 + 合集名/描述/文章数 + 卡片列表 + 游标分页 + 右侧栏 -->
+    </main>
+
+    <footer class="border-t border-stone-200 dark:border-slate-800 bg-white/60 dark:bg-slate-950">
+        <div class="max-w-7xl mx-auto px-4 py-4 flex flex-col sm:flex-row justify-between items-center gap-2 text-xs text-stone-400">
+            <span>© 2026 <a href="http://www.wellcms.com/" target="_blank" class="font-bold hover:text-rose-500">WellCMS</a> 演示站 · 页面为 UI 演示稿，数据均为演示数据</span>
+            <span>Processed: <b>0.0231</b>, SQL: <b>18</b></span>
+        </div>
+    </footer>
+    <script src="../assets/js/main.js"></script>
+</body>
+</html>

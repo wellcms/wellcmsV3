@@ -72,7 +72,7 @@ class SessionService
         $this->setState('session_id', $sessionId);
     }
 
-    public function insert(array $data): int
+    public function insert(array $data, bool $requireNew = false): int
     {
         Validator::make(['data' => $data], ['data' => 'required|array']);
 
@@ -95,7 +95,7 @@ class SessionService
             try {
                 $result = $this->getModel()->insert($data);
             } catch (\PDOException $e) {
-                if ((int)($e->errorInfo[1] ?? 0) !== 1062) throw $e;
+                if ($requireNew || (int)($e->errorInfo[1] ?? 0) !== 1062) throw $e;
                 return 1;
             }
             if (!$result) throw new DatabaseException('SessionService -> insert(): data writing failed');

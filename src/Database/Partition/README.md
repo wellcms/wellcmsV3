@@ -16,7 +16,7 @@ PartitionManager 是一个轻量级的 MySQL RANGE 分区生命周期管理工�
 - 没有自动机制清理过期分区（数据归档）
 - 每个插件各自实现分区维护逻辑，产生重复代码
 
-PartitionManager 接管了所有 RANGE 分区表的创建、维护和清理，插件只需一行 `register()` 声明。
+PartitionManager 维护已登记并通过物理核验的 RANGE 分区表。插件通过 `register()` 提交策略。
 
 ---
 
@@ -30,7 +30,7 @@ PartitionManager 接管了所有 RANGE 分区表的创建、维护和清理，�
                        │
 ┌──────────────────────▼──────────────────────────────────┐
 │  PartitionRegistry                                      │
-│  注册表管理（缓存持久化 + information_schema 自动发现）    │
+│  注册表管理（KV 持久化 + 主库物理发现）    │
 └──────────────────────┬──────────────────────────────────┘
                        │
 ┌──────────────────────▼──────────────────────────────────┐
@@ -81,28 +81,43 @@ $pm = $this->container->get(PartitionManager::class);
 $pm->unregister('forum_thread');
 ```
 
-### 3. 为冷发现提供准确声明
+### 3. 查看状态和恢复策略
 
-安装阶段仍通过 `register()` 注册，卸载仍通过 `unregister()` 注销。注册缓存丢失后，物理目录能发现 RANGE 表，但不能还原保留期限等政策。应用原工厂在冷发现时读取各插件 `config.json` 的可选 `partitions`：
+插件在安装或升级时调用 `register(new PartitionConfig(...))`，需要退出管理时调用 `unregister()`。日常状态查询和维护不读取插件清单，也不执行插件脚本来恢复策略。插件可以直接构造配置，无需增加 JSON 字段。已有安装脚本可继续使用自己的配置。
 
-```json
-{
-  "partitions": {
-    "example_log": ["occurred_at", "month", 4, 0, null, 0],
-    "example_reply": ["created_at", "quarter", 4, 8, "thread_id", 8]
-  }
-}
-```
+WellCMS 优先使用每张表的完整 KV 登记，缺失时核验同表旧缓存。两者都没有时，按所属主库批量读取缺少策略的表，逐表核验整数分区列、可选 HASH 子分区列和数量。每个有效分区的名称和时间上界必须同时符合相同周期，例如 `p202602` 对应 2026 年 2 月 1 日，`p2026Q2` 对应 2026 年 4 月 1 日。旧版 MySQL 安装脚本按数据所属季度命名。对于同年 Q1 至 Q4 齐全、上界与历史脚本一致（相对下一季度首日依次偏移 +1、0、-1、0 天）的表，允许后续分区改用上界命名。以北京时间为例，旧 `p2026Q4` 上界为 2027-01-01，新 `p2027Q2` 上界为 2027-04-01，后者覆盖 2027 年第一季度。无需补建 `p2027Q1`。识别按 PHP 维护时区核验，不移动现有边界，不改名。Web 与 CLI 时区应一致。
 
-键为无前缀表名，值严格按原生构造其余六个参数排列：分区列、month/quarter、预建数、保留期数、HASH 子分区列、子分区数。预建数为正整数，保留期数非负，0 为永久保留；无子分区使用 `null, 0`，有子分区使用非空列名和正整数。此声明与安装实际结构/注册政策必须一致，不代表业务删除授权。
+MySQL 需有可重组的 `pmax`，PostgreSQL 需有 `DEFAULT`。显式延伸至 MAXVALUE 的 PostgreSQL 子表不能直接拆分。
 
-Framework 的 `PartitionRegistry` 只接收可选第四构造参数 `?callable $declaredConfigProvider = null`，来源返回 `array<string, PartitionConfig>`，不认识插件或目录。原应用工厂提供清单来源；其他宿主可提供自己的来源。构造、注册和普通 `get/getAll` 不执行来源；一次实际冷发现至多调用一次，物理目录无表时不调用。原前三参数的调用保持有效，不强制迁移现存消费者。
+只有通过上述检查的表才按识别出的月或季度采用预建 4 期、永久保留（0）的兜底策略。已登记的预建数和保留期保持原值。只有 `pmax` 时无法确定周期，页面显示待处理及预建和保留的候选值，实际维护会跳过该表。可通过原有安装或升级入口为该表明确登记策略。
 
-优先使用真实表的完整插件声明，其次使用完整持久登记。两种来源都缺失时明确报错，禁止以 created_at、quarter、预建4或永久保留等默认值冒充恢复结果。恢复前核验真实整数分区列、HASH子分区列及每个父分区的子分区数量；表达式分区、日期列、结构冲突或元数据读取失败均阻止该批策略保存及DDL。完整声明可修复残缺旧登记，但必须通过同样的结构核验。清单不按启用/安装状态过滤，不加载插件代码，不自行创建普通表的分区。
+| 入口 | 行为 |
+|---|---|
+| 后台 `GET /admin/PartitionStatus` | 只读展示各表的布局与策略，待处理的表单独提示 |
+| 全量维护、每日任务、CLI 全量预览 | 持久化已核验的策略，无法确认的表在 `skippedTables` 中报告 |
+| 指定表维护、显式接管 | 核验范围内仍有无法确定的策略时返回失败，不执行 DDL |
 
-扫描范围为默认主库，以及声明/登记通过 resolveShard() 定位到的整表独立主库；单表维护在所属主库执行同样的恢复核验。按键分片缺少定位上下文时明确失败，不猜测节点。固定 HASH 分区不套用时间维护；单表指定 HASH 表会明确报告其类型。后台状态页先恢复登记再读取状态，手动维护直接走统一维护入口。
+全量扫描覆盖默认主库和数据库配置中的整表独立主库，排除按键分片的节点名。单表维护通过 `resolveShard()` 定位。固定 HASH 根表不参与时间维护。已登记策略与真实整数分区列或 HASH 布局冲突、主库查询失败、恢复时 KV 写入失败均阻止当次维护。预览可以持久化核验通过的旧缓存，不执行 DDL。
 
 DDL 方言、会话超时、未来边界、正保留期清理及物理缓存代际失效保持原流程；`retention=0` 不清理过期分区。单表维护获取全局锁失败时不建连接、不执行 DDL，返回原 `MaintenanceResult` 的 `errors=1`，使 CLI 非零退出、安装不误报初始化完成；成功路径不变。全量维护的原锁忙跳过语义不改。原300秒锁租约没有续期，本扩展不证明长批次并发或卸载排空已经安全；FPM/Swoole、MySQL/PG 的实际运行仍需对应环境验收。
+
+#### 线上站点一次性补登记
+
+在站点根目录部署同版本代码并更新编译缓存。保留旧分区缓存，先备份数据库和配置。若有常驻进程，加载新代码后再操作。
+
+1. 后台打开 `admin/PartitionStatus`，点击“预览缺失策略”。仅此恢复流程会读取已安装插件（含已停用插件）已有的 `config.json` 中的 `partitions`。无需给插件增加字段。已有完整 KV 优先，其次是经核验的旧缓存。没有原始策略的表不会在这一步写入默认值。
+2. 逐表核对分区列、周期、HASH 列和数量、预创建数与保留期。仅有 MySQL `pmax` 或 PostgreSQL `DEFAULT` 时可使用原策略。插件候选策略与分区列、子分区或时间边界不符时，仅跳过该表。预览逐表显示原因。周期冲突按实际周期、声明周期的顺序展示，无法核对时显示当前时区、声明周期与最多三个边界样本。主库查询失败、已有登记结构异常仍会中止操作。正保留期可能在下一次定时或手动维护时删除过期分区。
+3. 点击“确认补登记”。系统取得维护锁，重新核验预览结果，在设置写锁内仅合并缺失登记并回读。操作不执行分区 DDL。若提交失败，先重新预览并查看日志。已有登记不会被覆盖，包括之前已保存的兜底策略。
+4. 返回状态页核对。若只有兜底分区且缺少原始策略，需从站点备份或插件原有登记逻辑确认该表的策略。重复执行维护无法推断月或季度。
+
+也可用 CLI。第一条仅预览，第二条以运行时重新生成的计划为准。
+
+```bash
+php bin/restore-partition-policies
+php bin/restore-partition-policies --apply
+```
+
+全量维护的 `PartitionMaintain completed` 日志中，`trigger` 标识执行入口。后台手动维护和预览为 `admin`，任务执行为 `scheduler`，直接惰性维护为 `lazy`，命令行默认为 `cli`。`dry_run` 为 true 表示创建和删除数量是预览值。`tables_scanned` 统计进入逐表维护的表，`skipped_tables` 列出因策略未确认而跳过的表，无此类表时为空数组。
 
 ### 4. 迁移存量系统
 
@@ -157,7 +172,8 @@ $config = new PartitionConfig(
 | `unregister(string $table)` | 注销一张表 |
 | `getAll(): array` | 获取所有注册配置 |
 | `get(string $table): ?PartitionConfig` | 获取单表配置 |
-| `discoverExisting(string $prefix): int` | 扫描 information_schema 接管存量表 |
+| `inspectExisting(string $prefix, ?string $table = null): array` | 只读返回配置、未登记的物理结构、待更新数量和已发现表集合 |
+| `discoverExisting(string $prefix, ?string $table = null): int` | 核验通过后接管存量表 |
 
 ### PartitionManager
 
@@ -165,13 +181,13 @@ $config = new PartitionConfig(
 
 | 方法 | 说明 | 安全机制 |
 |------|------|---------|
-| `maintain(bool $dryRun = false): MaintenanceResult` | 全量维护：创建未来分区 + 删除过期分区 | Redis 锁 + 专用连接 |
+| `maintain(bool $dryRun = false, ?string $trigger = null): MaintenanceResult` | 全量维护：创建未来分区 + 删除过期分区 | Redis 锁 + 专用连接 |
 | `maintainOne(string $table, bool $dryRun = false): MaintenanceResult` | 单表维护 | 同上 |
 | `maintainIfNeeded(): bool` | 请求驱动惰性检查（FPM 直接 DDL / Swoole 投递任务） | 三级短路 + Redis 锁 |
 | `register(PartitionConfig $config)` | 委托给 Registry | — |
 | `unregister(string $table)` | 委托给 Registry | — |
 | `adoptExistingTables(): int` | 扫描 information_schema 接管存量表 | 幂等 |
-| `getStatus(): array` | 获取所有表的状态摘要 | — |
+| `getStatus(bool $inspect = false): array` | 默认读取登记，传 true 时同时展示未登记表，未知字段为 null | 无登记写入 |
 
 ### MaintenanceResult
 
@@ -179,6 +195,7 @@ $config = new PartitionConfig(
 
 | 属性 | 类型 | 说明 |
 |------|------|------|
+| `$skippedTables` | string[] | 全量维护跳过的未登记表 |
 | `$tablesScanned` | `int` | 检查的表数 |
 | `$partitionsCreated` | `int` | 新增分区数 |
 | `$partitionsDropped` | `int` | 删除分区数 |
@@ -189,16 +206,28 @@ $config = new PartitionConfig(
 
 ---
 
-## 三层调度机制
+## 分区维护调度
+
+普通 Web 请求没有调用 maintainIfNeeded()。站点访问量不能保证分区按时维护。后台提示依据有效期 24 小时的缓存记录，清缓存后也可能出现。请同时核对任务日志及执行结果。
+
+无 Scheduler 时，先在项目根目录运行 php bin/partition --dry-run，核对待删除分区及保留策略。确认后可配置每日计划任务，将下例中的目录和 PHP 路径替换为实际部署路径，并监控退出状态。
+
+~~~cron
+0 3 * * * cd /srv/wellcms && /usr/bin/php bin/partition
+~~~
 
 | 层级 | 触发方式 | 依赖 | 适用场景 |
 |------|---------|------|---------|
-| L1 | `maintainIfNeeded()` 请求驱动惰性检查 | 仅需 Cache | FPM 共享主机、小站点 |
+| L1 | `maintainIfNeeded()` 请求驱动惰性检查 | 需显式接入 | 默认未启用 |
 | L2 | 后台管理 `POST /admin/PostPartitionMaintain` | 无 | 所有部署模式 |
 | L3a | `PartitionMaintainJob` Scheduler 定时（推荐） | Scheduler daemon | Supervisor 托管的正式部署 |
 | L3b | `php bin/partition` 系统 crontab | 系统 crontab | 无 Scheduler 的 VPS |
 
-L1 + L2 + L3 可同时开启，`maintain()` 内部通过 Redis 分布式锁保证幂等。
+后台正式维护成功后尝试启动次日任务，预览不会启动。后台与调度进程应使用相同的 PHP 时区。两者按次日 03:00 的目标日期生成 `job:partition:maintain:daily:YYYYMMDD`。升级前已入队的旧键不会改写，队列已有次日任务时可等待其执行，无需再次手动启动。
+
+定时任务先投递次日任务，再执行本次维护。维护失败或续排未确认都会触发本次重试，最多两次。同一目标日已入队的任务会复用。`PartitionMaintainJob completed` 的 `success` 同时反映维护和续排结果，`next_scheduled_at` 是计划时间，须结合 `next_dispatch_outcome` 和 `next_task_id` 判断是否投递成功。若投递持续失败且重试耗尽，待调度服务恢复后在后台执行一次正式维护重启调度。
+
+建议选择一种定时维护方式，避免重复调度。
 
 ---
 
@@ -291,18 +320,14 @@ php bin/partition --table=forum_thread
 
 ### 分区策略修复后的部署
 
-宿主将注册表保存在现有 KV 的 setting.partition_registry_configs 域。缓存仅作完整记录的恢复线索，维护核验通过后才迁移持久化；缺字段不填默认值。论坛新安装及升级使用 config.json 的17张表永久保留声明，下一次全量维护也会核验声明并纠正旧推断。修复登记不重写物理表结构，也不恢复过去已经删除的数据。
+持久登记位于 `setting.partition_registry_configs`。KV 缺失和空数组均按空登记处理。单表操作保留其他表尚未核验的缓存，但不会将其写入 KV。注销会清除对应的缓存候选。没有变更时，维护不会重写 KV。
 
-全量维护每次补查缺失的表；明确登记的正 retention 仍会执行过期分区删除。生产更新代码后按原发布流程重建编译与资产清单，并重载常驻 Worker。
-
-当前插件安装 schema 中的 99 张 RANGE 分区表均有明确被动声明（包含消息、视频 SEO 与 Sinter 三服务），按真实分区列、周期、子分区和业务保留期恢复并持久化；普通未分区表不参与接管。外部遗留表仍须补齐对应插件声明，不能从物理结构臆造删除期限。
+存量站点上线前应核对现有登记的正保留期，特别是历史版本曾经推断的策略。核心不再用插件清单覆盖 KV。需要更正时通过明确的业务注册或插件升级入口更新。论坛升级脚本会重新登记 17 张表的永久保留策略。Identity 与 Nano Relay 的安装和升级复用生命周期已载入的策略。部署时按原发布流程重建编译清单并重载常驻 Worker。
 
 ### 准确恢复回归测试
 
-`tests/Database/Partition/PartitionRecoveryContractTest.php` 覆盖缺配置、结构冲突、缓存/KV失败及批次不发布部分策略；`PluginPartitionDeclarationContractTest.php` 核对当前99张RANGE表的声明与安装schema。
+`tests/Database/Partition/PartitionRecoveryContractTest.php` 覆盖状态只读、缺策略、结构冲突、缓存恢复、KV 失败和每日任务续排。`PluginPartitionDeclarationContractTest.php` 核对安装策略与实际结构，并在模拟站点清单损坏时验证核心运行期独立性。
 
 `PartitionRecoveryDatabaseIntegrationTest.php` 只允许连接数据目录位于指定 `/tmp/wellcms-partition-db-*` 根内的独立测试实例，默认验证MySQL和PostgreSQL；`WELLCMS_PARTITION_TEST_DRIVERS=mysql` 可单独运行旧MySQL兼容测试。测试创建随机库/schema并只清理自身夹具，不读取站点数据库配置。
 
 MySQL分支最低兼容5.5.6，使用PARTITIONS/COLUMNS和常规JOIN、GROUP BY、CASE聚合，不使用CTE、窗口函数、JSON或8.0数据字典。PostgreSQL分支使用自身目录查询，二者不混用语法。
-
-本轮真实数据库验收覆盖 MySQL 5.5.6-rc、MySQL 8.4.8、PostgreSQL 18：恢复登记、主库路由、分区列/类型/子分区核验、未知表拒绝猜测、KV失败无DDL，以及实际预建/删除边界。MySQL 5.5.6 测试使用官方原版二进制独立实例，未以较新版本模拟。

@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<!--
+    演示文件：用户限制（对应 plugins/well_article/views/htm/manage_article_ban.htm）
+    布局：用户中心深色侧栏骨架
+    功能：查找用户 / 选中用户卡 / 施加限制（类型、分类范围、到期时间、原因） /
+          生效中的限制列表（解除限制） / 受保护管理员提示（以注释标出） / 分页
+-->
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <title>用户限制 - 用户中心 - WellCMS 演示</title>
+    <link rel="stylesheet" href="../assets/css/dux.css">
+    <link rel="stylesheet" href="../assets/css/style.css">
+</head>
+<body class="min-h-screen bg-gray-100 dark:bg-slate-950 font-sans text-gray-800 dark:text-gray-200">
+<div class="flex min-h-screen">
+
+    <!-- 深色导航侧栏 -->
+    <aside class="fixed inset-y-0 left-0 z-40 w-64 bg-slate-900 text-slate-300 hidden lg:flex lg:flex-col border-r border-slate-800">
+        <div class="px-5 h-16 flex items-center gap-2.5 border-b border-slate-800">
+            <div class="w-8 h-8 rounded-lg bg-indigo-500 flex items-center justify-center text-white font-black text-sm shadow-lg shadow-indigo-500/30">W</div>
+            <div><div class="text-white font-extrabold leading-none tracking-tight">WellCMS</div><div class="text-[10px] text-slate-500 mt-0.5">用户中心</div></div>
+        </div>
+        <div class="px-5 py-5 border-b border-slate-800 flex items-center gap-3">
+            <span class="relative w-11 h-11 rounded-xl bg-linear-to-br from-rose-400 to-amber-500 flex items-center justify-center text-white font-black text-lg shrink-0">林<span class="absolute -bottom-0.5 -right-0.5 w-3 h-3 bg-emerald-400 rounded-full ring-2 ring-slate-900"></span></span>
+            <div class="min-w-0"><div class="text-sm font-bold text-white truncate">林晓雨</div><div class="text-[11px] text-slate-500">管理员 · UID 10001</div></div>
+        </div>
+        <nav class="flex-1 overflow-y-auto px-3 py-4 space-y-1 text-sm scrollbar-hide">
+            <div class="px-3 pb-1 text-[10px] font-bold uppercase tracking-wider text-slate-600">概览</div>
+            <a href="my_home.htm" class="flex items-center gap-3 px-3 py-2.5 rounded-xl hover:bg-white/5 hover:text-white transition-colors"><span>📊</span>个人首页</a>
+            <a href="manage_dashboard.htm" class="flex items-center gap-3 px-3 py-2.5 rounded-xl hover:bg-white/5 hover:text-white transition-colors"><span>🛡️</span>管理面板</a>
+            <div class="px-3 pt-3 pb-1 text-[10px] font-bold uppercase tracking-wider text-slate-600">管理</div>
+            <a href="manage_article_index.htm" class="flex items-center gap-3 px-3 py-2.5 rounded-xl hover:bg-white/5 hover:text-white transition-colors"><span>🗃️</span>文章管理</a>
+            <a href="manage_article_comment.htm" class="flex items-center gap-3 px-3 py-2.5 rounded-xl hover:bg-white/5 hover:text-white transition-colors"><span>💬</span>评论管理</a>
+            <a href="manage_article_audit.htm" class="flex items-center gap-3 px-3 py-2.5 rounded-xl hover:bg-white/5 hover:text-white transition-colors"><span>✅</span>文章审核</a>
+            <a href="manage_article_report.htm" class="flex items-center gap-3 px-3 py-2.5 rounded-xl hover:bg-white/5 hover:text-white transition-colors"><span>🚩</span>举报处理</a>
+            <a href="manage_article_ban.htm" class="flex items-center gap-3 px-3 py-2.5 rounded-xl bg-indigo-500/15 text-white font-bold"><span>⛔</span>用户限制</a>
+            <a href="manage_article_health.htm" class="flex items-center gap-3 px-3 py-2.5 rounded-xl hover:bg-white/5 hover:text-white transition-colors"><span>🩺</span>健康巡检</a>
+        </nav>
+        <div class="px-3 py-4 border-t border-slate-800">
+            <button class="ajax-post w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-rose-400 hover:bg-rose-500/10 text-sm font-bold transition-colors" data-confirm="确认退出登录？"><span>⏻</span>退出登录</button>
+        </div>
+    </aside>
+
+    <!-- 内容画布 -->
+    <div class="flex-1 lg:ml-64 min-w-0 flex flex-col">
+        <header class="sticky top-0 z-30 h-16 bg-white/80 dark:bg-slate-900/80 backdrop-blur-sm border-b border-gray-200 dark:border-slate-800 flex items-center justify-between px-4 sm:px-6 lg:px-8">
+            <div class="text-sm"><span class="text-gray-400">管理</span><span class="mx-1.5 text-gray-300 dark:text-slate-600">/</span><b class="text-gray-900 dark:text-white">用户限制</b></div>
+            <div class="flex items-center gap-2">
+                <button onclick="wellcms.toggleDarkMode()" class="p-2 rounded-lg hover:bg-gray-100 dark:hover:bg-white/10 transition-colors" title="切换深浅色"><span class="dark:hidden">🌙</span><span class="hidden dark:inline">☀️</span></button>
+                <span class="lg:hidden w-8 h-8 rounded-lg bg-linear-to-br from-rose-400 to-amber-500 flex items-center justify-center text-white text-sm font-bold">林</span>
+            </div>
+        </header>
+
+        <main class="flex-1 p-4 sm:p-6 lg:p-8" id="main-content">
+            <div class="bg-white dark:bg-slate-900 rounded-2xl border border-gray-200 dark:border-slate-800 shadow-xs overflow-hidden">
+                <header class="flex flex-wrap items-center justify-between gap-3 border-b border-gray-100 px-6 py-4 dark:border-slate-800">
+                    <div class="space-y-1">
+                        <h1 class="text-lg font-extrabold text-gray-900 dark:text-white">用户限制</h1>
+                        <p class="text-sm text-gray-400">限制指定用户在文章频道的发布或评论能力，可按分类限定范围。</p>
+                    </div>
+                    <a class="inline-flex items-center justify-center gap-1 rounded-xl border border-gray-200 bg-white px-3 py-2 text-xs font-bold text-gray-600 transition hover:bg-gray-50 dark:border-slate-700 dark:bg-slate-800 dark:text-gray-300" href="manage_article_index.htm">文章管理</a>
+                </header>
+
+                <!-- 查找用户 -->
+                <section class="space-y-5 p-6">
+                    <div class="max-w-2xl space-y-1">
+                        <h2 class="text-base font-extrabold text-gray-900 dark:text-white flex items-center gap-2"><span class="w-2 h-5 rounded-full bg-rose-500"></span>限制用户</h2>
+                        <p class="text-sm text-gray-400">输入用户名查找目标用户。</p>
+                    </div>
+                    <form class="flex max-w-2xl flex-col gap-3 sm:flex-row sm:items-end" action="#" method="get">
+                        <label class="block flex-1">
+                            <span class="mb-2 block text-xs font-black text-gray-500 dark:text-gray-400 uppercase tracking-wider">用户名</span>
+                            <input class="block w-full rounded-xl border border-gray-200 bg-gray-50 px-4 py-3 text-sm focus:border-indigo-500 focus:outline-hidden focus:ring-2 focus:ring-indigo-500/30 dark:border-slate-700 dark:bg-slate-800/60 transition-all" name="username" type="text" value="spammer_2026" maxlength="64" autocomplete="off" required>
+                        </label>
+                        <button class="inline-flex items-center justify-center rounded-xl bg-indigo-600 px-5 py-3 text-sm font-bold text-white transition hover:bg-indigo-700 shadow-lg shadow-indigo-500/25" type="submit">查找用户</button>
+                    </form>
+
+                    <!-- 用户未找到提示（lookup.attempted 分支，演示稿不渲染） -->
+
+                    <!-- 选中用户卡 -->
+                    <article class="max-w-4xl rounded-2xl border border-indigo-200 bg-indigo-50/60 p-5 dark:border-indigo-500/30 dark:bg-indigo-500/10">
+                        <div class="flex items-center gap-4">
+                            <span class="h-12 w-12 rounded-xl bg-slate-700 flex items-center justify-center text-white text-lg font-black">S</span>
+                            <div>
+                                <h3 class="font-extrabold text-gray-900 dark:text-gray-100">spammer_2026</h3>
+                                <p class="text-xs text-gray-400">注册用户 · UID 20876</p>
+                            </div>
+                        </div>
+                        <form class="ajax-form mt-4 grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4" action="#" method="post" data-confirm="确认对该用户施加限制？">
+                            <div class="block">
+                                <label class="mb-2 block text-xs font-black text-gray-500 dark:text-gray-400 uppercase tracking-wider" for="ban-scope">限制类型</label>
+                                <select class="block w-full rounded-xl border border-gray-200 bg-white px-3 py-2.5 text-sm dark:border-slate-600 dark:bg-slate-800" id="ban-scope" name="scopeCode" required>
+                                    <option value="1">禁止发布文章</option>
+                                    <option value="2">禁止评论</option>
+                                </select>
+                            </div>
+                            <div class="block">
+                                <label class="mb-2 block text-xs font-black text-gray-500 dark:text-gray-400 uppercase tracking-wider" for="ban-category">分类范围</label>
+                                <select class="block w-full rounded-xl border border-gray-200 bg-white px-3 py-2.5 text-sm dark:border-slate-600 dark:bg-slate-800" id="ban-category" name="categoryId" required>
+                                    <option value="0">全部分类</option>
+                                    <option value="1">开发笔记</option>
+                                    <option value="2">产品设计</option>
+                                    <option value="3">运维实战</option>
+                                </select>
+                            </div>
+                            <label class="block">
+                                <span class="mb-2 block text-xs font-black text-gray-500 dark:text-gray-400 uppercase tracking-wider">到期时间（留空为永久）</span>
+                                <input class="block w-full rounded-xl border border-gray-200 bg-white px-3 py-2.5 text-sm dark:border-slate-600 dark:bg-slate-800" name="expiresAt" type="datetime-local" value="2026-10-17T00:00">
+                            </label>
+                            <div class="block">
+                                <label class="mb-2 block text-xs font-black text-gray-500 dark:text-gray-400 uppercase tracking-wider" for="ban-reason">原因</label>
+                                <select class="block w-full rounded-xl border border-gray-200 bg-white px-3 py-2.5 text-sm dark:border-slate-600 dark:bg-slate-800" id="ban-reason" name="reasonCode" required>
+                                    <option value="1">垃圾广告</option>
+                                    <option value="2">恶意灌水</option>
+                                    <option value="3">违规内容</option>
+                                </select>
+                            </div>
+                            <button class="inline-flex items-center justify-center rounded-xl bg-rose-500 px-4 py-2.5 text-sm font-bold text-white transition hover:bg-rose-600 md:col-span-2 shadow-lg shadow-rose-500/25" type="submit">施加限制</button>
+                        </form>
+                        <!-- 受保护管理员提示（restrictionAllowed = false 分支，演示稿不渲染） -->
+                    </article>
+                </section>
+
+                <!-- 生效中的限制 -->
+                <section class="space-y-4 border-t border-gray-100 p-6 dark:border-slate-800">
+                    <h2 class="text-base font-extrabold text-gray-900 dark:text-white flex items-center gap-2"><span class="w-2 h-5 rounded-full bg-amber-500"></span>生效中的限制</h2>
+                </section>
+                <section class="divide-y divide-gray-100 dark:divide-slate-800">
+                    <article class="flex flex-col justify-between gap-4 px-6 py-4 md:flex-row md:items-center hover:bg-gray-50/60 dark:hover:bg-slate-800/40 transition-colors">
+                        <div class="flex min-w-0 items-center gap-4">
+                            <span class="h-10 w-10 rounded-xl bg-violet-500 flex items-center justify-center text-white text-sm font-black shrink-0">广</span>
+                            <div class="min-w-0 space-y-1">
+                                <h3 class="font-bold text-gray-900 dark:text-gray-100">ad_bot_7788</h3>
+                                <p class="text-xs text-gray-400">禁止发布文章 · 全部分类 · 垃圾广告</p>
+                                <p class="text-xs text-gray-400">到期：2026-12-31 00:00 · 操作者：何静姝</p>
+                            </div>
+                        </div>
+                        <form class="ajax-form flex shrink-0 flex-wrap items-end gap-3" action="#" method="post" data-confirm="确认解除该限制？">
+                            <div class="block">
+                                <label class="mb-2 block text-xs font-black text-gray-500 dark:text-gray-400 uppercase tracking-wider">解除原因</label>
+                                <select class="rounded-xl border border-gray-200 bg-white px-3 py-2 text-sm dark:border-slate-600 dark:bg-slate-800" name="reasonCode" required>
+                                    <option value="1">误判</option>
+                                    <option value="2">用户申诉通过</option>
+                                    <option value="3">其他</option>
+                                </select>
+                            </div>
+                            <button class="inline-flex items-center justify-center rounded-xl bg-emerald-600 px-4 py-2 text-xs font-bold text-white transition hover:bg-emerald-700" type="submit">解除限制</button>
+                        </form>
+                    </article>
+                    <article class="flex flex-col justify-between gap-4 px-6 py-4 md:flex-row md:items-center hover:bg-gray-50/60 dark:hover:bg-slate-800/40 transition-colors">
+                        <div class="flex min-w-0 items-center gap-4">
+                            <span class="h-10 w-10 rounded-xl bg-slate-500 flex items-center justify-center text-white text-sm font-black shrink-0">喷</span>
+                            <div class="min-w-0 space-y-1">
+                                <h3 class="font-bold text-gray-900 dark:text-gray-100">troll_king</h3>
+                                <p class="text-xs text-gray-400">禁止评论 · 官方公告 · 人身攻击</p>
+                                <p class="text-xs text-gray-400">到期：永久 · 操作者：林晓雨</p>
+                            </div>
+                        </div>
+                        <form class="ajax-form flex shrink-0 flex-wrap items-end gap-3" action="#" method="post" data-confirm="确认解除该限制？">
+                            <div class="block">
+                                <label class="mb-2 block text-xs font-black text-gray-500 dark:text-gray-400 uppercase tracking-wider">解除原因</label>
+                                <select class="rounded-xl border border-gray-200 bg-white px-3 py-2 text-sm dark:border-slate-600 dark:bg-slate-800" name="reasonCode" required>
+                                    <option value="1">误判</option>
+                                    <option value="2">用户申诉通过</option>
+                                    <option value="3">其他</option>
+                                </select>
+                            </div>
+                            <button class="inline-flex items-center justify-center rounded-xl bg-emerald-600 px-4 py-2 text-xs font-bold text-white transition hover:bg-emerald-700" type="submit">解除限制</button>
+                        </form>
+                    </article>
+                </section>
+
+                <!-- 分页 -->
+                <nav class="flex items-center justify-center gap-3 border-t border-gray-100 p-4 dark:border-slate-800" aria-label="分页">
+                    <span></span>
+                    <a class="inline-flex items-center justify-center gap-1 rounded-xl border border-gray-200 bg-white px-4 py-2 text-sm font-bold text-gray-600 transition hover:border-indigo-400 hover:text-indigo-600 dark:border-slate-700 dark:bg-slate-800 dark:text-gray-300" rel="next" href="#" aria-label="下一页">下一页 <span aria-hidden="true">→</span></a>
+                </nav>
+            </div>
+        </main>
+
+        <footer class="border-t border-gray-200 dark:border-slate-800 bg-white/60 dark:bg-slate-900/60 px-6 py-4 flex flex-col sm:flex-row justify-between items-center gap-2 text-xs text-gray-400">
+            <span>© 2026 <a target="_blank" href="http://www.wellcms.com/" class="font-bold hover:text-indigo-600">WellCMS</a> 演示站 · 页面为 UI 演示稿</span>
+            <span>Processed: <b>0.0198</b>, SQL: <b>12</b></span>
+        </footer>
+    </div>
+</div>
+<script src="../assets/js/main.js"></script>
+</body>
+</html>
